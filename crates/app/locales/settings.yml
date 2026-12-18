@@ -1528,6 +1528,18 @@ backup.broken:
   fr: "la sauvegarde est endommagée (%{error})"
   ko: "백업이 손상되었습니다(%{error})"
   th: "ไฟล์สำรองเสียหาย (%{error})"
+settings.file_scale:
+  en: "File display scale"
+  zh-TW: "檔案顯示縮放比例"
+  zh-CN: "文件显示缩放比例"
+  de: "Skalierung der Dateiansicht"
+  es: "Escala de la vista de archivos"
+  pt-BR: "Escala da exibição de arquivos"
+  ja: "ファイルの表示倍率"
+  ru: "Масштаб отображения файлов"
+  fr: "Échelle d’affichage des fichiers"
+  ko: "파일 표시 배율"
+  th: "มาตราส่วนการแสดงไฟล์"
 settings.ui_scale:
   en: Interface scale
   zh-TW: 介面縮放

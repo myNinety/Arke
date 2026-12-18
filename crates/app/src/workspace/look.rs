@@ -48,6 +48,7 @@ pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
     crate::prefs::apply(&look, cx);
     theme::set_font(&look.font);
     theme::set_scale(look.ui_scale);
+    theme::set_file_scale(look.file_scale);
     theme::set_sidebar_base(look.sidebar_width);
     theme::set_density(look.density);
     theme::set_backdrop(look.background_image.clone().map(|path| {

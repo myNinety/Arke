@@ -168,6 +168,42 @@ pub fn set_scale(pct: u32) -> bool {
     true
 }
 
+/// File item sizes are relative to the interface scale, independent of window chrome.
+static FILE_SCALE_PCT: AtomicU32 = AtomicU32::new(100);
+
+/// Allowed file display percentages, independent of the interface presets.
+pub const FILE_SCALE_MIN: u32 = 90;
+/// Largest file display percentage.
+pub const FILE_SCALE_MAX: u32 = 150;
+
+/// Set the file display scale in percent and invalidate cached measurements.
+pub fn set_file_scale(pct: u32) {
+    let pct = pct.clamp(FILE_SCALE_MIN, FILE_SCALE_MAX);
+    if FILE_SCALE_PCT.swap(pct, Ordering::Relaxed) != pct {
+        LOOK.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// Apply the file display preference to an already UI-scaled dimension.
+pub fn file_size(size: Pixels) -> Pixels {
+    size * (FILE_SCALE_PCT.load(Ordering::Relaxed) as f32 / 100.)
+}
+
+/// Icon size in a file row.
+pub fn file_icon() -> Pixels {
+    file_size(icon())
+}
+
+/// Text size for a file name in a row.
+pub fn file_text() -> Pixels {
+    file_size(fs_14())
+}
+
+/// Text size for file metadata and tile captions.
+pub fn file_meta() -> Pixels {
+    file_size(fs_12())
+}
+
 /// The interface scale, in percent.
 pub fn scale_pct() -> u32 {
     SCALE_PCT.load(Ordering::Relaxed)
@@ -451,17 +487,25 @@ scaled!(filter_value_max_w, 180.);
 scaled!(filter_menu_w, 208.);
 // The Name column's automatic width, until the user sizes it: what the other columns leave in
 // the pane, but at least `col_name()` and at most `col_name_max()` (see `explorer/layout.rs`).
-scaled!(col_name, 240.);
-scaled!(col_name_max, 480.);
-scaled!(col_modified, 140.);
-scaled!(col_type, 130.);
-scaled!(col_size, 84.);
-scaled!(col_extension, 72.);
-scaled!(col_attributes, 64.);
-scaled!(col_permissions, 90.);
-scaled!(col_link_target, 240.);
-scaled!(col_dimensions, 110.);
-scaled!(col_location, 260.);
+macro_rules! file_column {
+    ($name:ident, $base:expr) => {
+        #[doc = concat!("File column width at both scales (", stringify!($base), " px at 100%).")]
+        pub fn $name() -> Pixels {
+            file_size(scaled_px($base))
+        }
+    };
+}
+file_column!(col_name, 240.);
+file_column!(col_name_max, 480.);
+file_column!(col_modified, 140.);
+file_column!(col_type, 130.);
+file_column!(col_size, 84.);
+file_column!(col_extension, 72.);
+file_column!(col_attributes, 64.);
+file_column!(col_permissions, 90.);
+file_column!(col_link_target, 240.);
+file_column!(col_dimensions, 110.);
+file_column!(col_location, 260.);
 /// One icon size of the grid: cell size, the area a thumbnail fills, and the kind icon drawn when
 /// there is no thumbnail.
 #[derive(Clone, Copy, Debug, PartialEq)]

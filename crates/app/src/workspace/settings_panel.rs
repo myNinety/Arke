@@ -167,6 +167,8 @@ pub(crate) struct SettingsPanel {
     report_scrollbar: ScrollbarDrag,
     /// Accent hex input (`#RRGGBB`).
     accent_input: Entity<TextInput>,
+    /// File display percentage being edited.
+    file_scale_input: Entity<TextInput>,
     /// Expanded cards.
     expanded: HashSet<&'static str>,
     /// Background image path input.
@@ -767,6 +769,19 @@ impl SettingsPanel {
             input
         });
         subscriptions.push(cx.subscribe_in(&accent_input, window, Self::on_accent_input));
+        let file_scale_input = cx.new(|cx| {
+            let mut input = TextInput::new("100", cx).key_stop();
+            input.set_text(settings.file_scale.to_string(), cx);
+            input
+        });
+        subscriptions.push(cx.subscribe_in(&file_scale_input, window, Self::on_file_scale_input));
+        subscriptions.push(cx.on_blur(
+            &file_scale_input.focus_handle(cx),
+            window,
+            |this, _, cx| {
+                this.commit_file_scale(cx);
+            },
+        ));
         let image_input = cx.new(|cx| {
             let mut input =
                 TextInput::new(t!("settings.background_path").to_string(), cx).key_stop();
@@ -834,6 +849,9 @@ impl SettingsPanel {
         let store = SettingsStore::global(cx);
         subscriptions.push(cx.observe_in(&store, window, |this, _, window, cx| {
             this.sync_accent_input(window, cx);
+            if !this.file_scale_input.focus_handle(cx).is_focused(window) {
+                this.sync_file_scale(cx);
+            }
             this.sync_text_boxes(window, cx);
             this.sync_exclude_box(window, cx);
             cx.notify();
@@ -884,6 +902,7 @@ impl SettingsPanel {
             report_scroll: ScrollHandle::new(),
             report_scrollbar: ScrollbarDrag::default(),
             accent_input,
+            file_scale_input,
             // Everything starts collapsed to keep the page short, but a color of the user's own
             // shows its hue strip and code.
             expanded: if appearance::custom_accent(settings.accent) {
@@ -1060,12 +1079,18 @@ impl SettingsPanel {
     /// Tab: the next control on the page; an open list closes first, as in Windows.
     fn next_control(&mut self, _: &NextControl, window: &mut Window, cx: &mut Context<Self>) {
         self.close_dropdown(cx);
+        if self.file_scale_input.focus_handle(cx).is_focused(window) {
+            self.commit_file_scale(cx);
+        }
         crate::keynav::next(window, cx);
     }
 
     /// Shift+Tab: the previous control on the page.
     fn prev_control(&mut self, _: &PrevControl, window: &mut Window, cx: &mut Context<Self>) {
         self.close_dropdown(cx);
+        if self.file_scale_input.focus_handle(cx).is_focused(window) {
+            self.commit_file_scale(cx);
+        }
         crate::keynav::prev(window, cx);
     }
 

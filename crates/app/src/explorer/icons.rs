@@ -144,8 +144,8 @@ impl IconSize {
             .unwrap_or((ANCHORS[3], ANCHORS[4]));
         let t = (f32::from(self.0.saturating_sub(a.0)) / f32::from(b.0 - a.0)).clamp(0., 1.);
         let mix = |p: Pixels, q: Pixels| px(f32::from(p).mul_add(1. - t, f32::from(q) * t).round());
-        // The tile constants are at 100%; the interface scale multiplies the result.
-        let k = theme::scale_pct() as f32 / 100.;
+        // The tile constants are at 100%; apply both interface and file scale.
+        let k = f32::from(theme::file_size(theme::scaled_px(1.)));
         theme::Tile {
             w: mix(ta.w, tb.w) * k,
             h: mix(ta.h, tb.h) * k,
@@ -191,7 +191,7 @@ impl IconSize {
     /// so large icons (the default) make columns of about 176 px, small ones a dense overview and
     /// the largest 512 px columns. The wall's columns then fill the list's width.
     pub(crate) fn photo_column(self) -> Pixels {
-        theme::scaled_px(f32::from(self.0) * 2.)
+        theme::file_size(theme::scaled_px(f32::from(self.0) * 2.))
     }
 
     /// The photo wall's picture size as the view options show it: its columns' width.
@@ -292,7 +292,7 @@ impl Explorer {
         let tile = self.icons.size.tile();
         if self.display.density == crate::settings::Density::Compact {
             theme::Tile {
-                h: tile.h - theme::s_4(),
+                h: tile.h - theme::file_size(theme::s_4()),
                 ..tile
             }
         } else {

@@ -630,9 +630,9 @@ impl Explorer {
     /// What comes before the name text in the Name column: the checkbox, the tree's indent and
     /// chevron at `depth`, and the icon, each with its gap.
     pub(super) fn name_lead(&self, depth: Option<u16>) -> Pixels {
-        let mut w = theme::icon() + layout::col_gap();
+        let mut w = theme::file_icon() + layout::col_gap();
         if self.display.show_checkboxes {
-            w += theme::icon() + layout::col_gap();
+            w += theme::file_icon() + layout::col_gap();
         }
         if let Some(depth) = depth {
             w += theme::tree_indent() * f32::from(depth) + theme::tree_chevron() + theme::s_4();
@@ -691,7 +691,7 @@ impl Explorer {
         text_w: &dyn Fn(&str, Pixels) -> Pixels,
     ) -> Pixels {
         match col {
-            Col::Name => text_w(&self.shown_name_of(entry), theme::fs_14()),
+            Col::Name => text_w(&self.shown_name_of(entry), theme::file_text()),
             Col::Modified | Col::Created => {
                 let time = if col == Col::Modified {
                     entry.modified
@@ -700,23 +700,23 @@ impl Explorer {
                 };
                 text_w(
                     &self.date_text(time, crate::prefs::full_dates()),
-                    theme::fs_12(),
+                    theme::file_meta(),
                 )
             }
             Col::Size => {
                 let text = super::view::cells::size_text(entry, self.folder_size(&entry.name)).0;
-                text_w(&text, theme::fs_14())
+                text_w(&text, theme::file_text())
             }
-            Col::Type => text_w(&arke_core::format::type_label(entry), theme::fs_12()),
-            Col::Extension => text_w(&shown_extension(entry), theme::fs_12()),
+            Col::Type => text_w(&arke_core::format::type_label(entry), theme::file_meta()),
+            Col::Extension => text_w(&shown_extension(entry), theme::file_meta()),
             // Permissions are always nine letters, in the monospace font: the column's own width.
             Col::Attributes if entry.mode != 0 => theme::col_permissions(),
-            Col::Attributes => text_w(entry.attributes_shown(), theme::fs_12()),
+            Col::Attributes => text_w(entry.attributes_shown(), theme::file_meta()),
             Col::LinkTarget => match self.details.link_targets.targets.get(&entry.name) {
-                Some(LinkState::Known(target)) => text_w(target, theme::fs_12()),
+                Some(LinkState::Known(target)) => text_w(target, theme::file_meta()),
                 _ => px(0.),
             },
-            Col::Dimensions => text_w(&self.dimensions_text(entry), theme::fs_12()),
+            Col::Dimensions => text_w(&self.dimensions_text(entry), theme::file_meta()),
             // Only search results have it.
             Col::Location => px(0.),
         }
@@ -743,14 +743,14 @@ impl Explorer {
             let entry = &hit.entry;
             widths.push(match col {
                 Col::Name => self.name_lead(None) + self.cell_text_width(col, entry, text_w),
-                Col::Modified => text_w(&self.date_text(entry.modified, true), theme::fs_12()),
+                Col::Modified => text_w(&self.date_text(entry.modified, true), theme::file_meta()),
                 Col::Location => text_w(
                     &super::view::cells::hit_location(base.as_deref(), hit),
-                    theme::fs_12(),
+                    theme::file_meta(),
                 ),
                 Col::Size => text_w(
                     &super::view::cells::size_text(entry, self.hit_size(hit)).0,
-                    theme::fs_14(),
+                    theme::file_text(),
                 ),
                 _ => px(0.),
             });
@@ -823,7 +823,7 @@ impl Explorer {
             Some(LinkState::Reading) => div()
                 .w(width)
                 .flex_none()
-                .text_size(theme::fs_12())
+                .text_size(theme::file_meta())
                 .text_color(theme::text_subtle())
                 .child("…")
                 .into_any_element(),
@@ -1028,7 +1028,7 @@ fn text_div(col: Col, width: Pixels, text: impl Into<SharedString>) -> gpui::Div
         .w(width)
         .flex_none()
         .truncate()
-        .text_size(theme::fs_12())
+        .text_size(theme::file_meta())
         .text_color(theme::text_muted())
         .child(text.into())
 }

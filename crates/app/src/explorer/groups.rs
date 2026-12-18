@@ -1033,7 +1033,7 @@ impl Explorer {
             .flex()
             // In a compact row there is no room to sit the heading low: centered instead.
             .map(|d| {
-                if height < theme::h_row_tight() {
+                if height < theme::file_size(theme::h_row_tight()) {
                     d.items_center()
                 } else {
                     d.items_end().pb(theme::s_6())
@@ -1048,7 +1048,7 @@ impl Explorer {
             .child(
                 div()
                     .flex_none()
-                    .text_size(theme::fs_14())
+                    .text_size(theme::file_text())
                     .font_weight(theme::FW_STRONG)
                     .text_color(theme::text())
                     .child(label),

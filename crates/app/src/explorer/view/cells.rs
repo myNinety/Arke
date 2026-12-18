@@ -124,7 +124,7 @@ pub(in crate::explorer) fn copy_flash(serial: u64, tile: bool) -> impl IntoEleme
 /// The rename box's height in a Details row `row` high: 24, or the row's height in a shorter
 /// (compact) row, like Explorer's box filling its compact row.
 pub(super) fn rename_box_h(row: Pixels) -> Pixels {
-    row.min(theme::s_24())
+    row.min(theme::file_size(theme::s_24()))
 }
 
 /// Space between the rename box's edge and its text: its padding plus the 1 px border.
@@ -198,12 +198,12 @@ pub(super) fn name_cell(
                         .left_0()
                         .right_0()
                         .min_h(box_h)
-                        .text_size(theme::fs_12())
+                        .text_size(theme::file_meta())
                         .block_mouse_except_scroll(),
                 })
                 .min_w_0()
                 // Shorter than its usual 24 (a compact row): a tighter line keeps the text whole.
-                .when(box_h < theme::s_24(), |d| {
+                .when(box_h < theme::file_size(theme::s_24()), |d| {
                     d.line_height(gpui::relative(theme::LH_TIGHT))
                 })
                 .px(rename_inset() - px(1.))
@@ -800,7 +800,7 @@ pub(crate) fn date_cell(text: SharedString, width: Pixels) -> gpui::Div {
         .flex_none()
         // A narrow column cuts the text; it never draws over the next one.
         .truncate()
-        .text_size(theme::fs_12())
+        .text_size(theme::file_meta())
         .text_color(theme::text_muted())
         .child(text)
 }

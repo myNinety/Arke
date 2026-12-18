@@ -46,7 +46,10 @@ fn band_h() -> Pixels {
 
 /// The icon of a tile that isn't a picture, from the column's width.
 fn tile_icon(col_w: f32) -> Pixels {
-    px((col_w * 0.36).clamp(f32::from(theme::s_32()), f32::from(theme::icon_hero())))
+    px((col_w * 0.36).clamp(
+        f32::from(theme::file_size(theme::s_32())),
+        f32::from(theme::file_size(theme::icon_hero())),
+    ))
 }
 
 /// An item's rename box and what is wrong with the name typed, while it is renamed.
@@ -379,7 +382,7 @@ impl Explorer {
                         SharedString::default(),
                         RenamePlace::Caption,
                         None,
-                        theme::s_24(),
+                        theme::file_size(theme::s_24()),
                     ))
                     .into_any_element(),
             ),
@@ -744,7 +747,7 @@ fn icon_body(icon: AnyElement) -> AnyElement {
         .flex()
         .items_center()
         .justify_center()
-        .pb(theme::s_20())
+        .pb(theme::file_size(theme::s_20()))
         .child(icon)
         .into_any_element()
 }
@@ -767,7 +770,7 @@ fn hover_name(name: SharedString, group: &SharedString) -> AnyElement {
             linear_color_stop(theme::video_scrim_clear(), 0.),
             linear_color_stop(theme::video_scrim(), 1.),
         ))
-        .text_size(theme::fs_12())
+        .text_size(theme::file_meta())
         .text_color(theme::video_ink())
         .child(div().min_w_0().truncate().child(name))
         .invisible()
@@ -785,7 +788,7 @@ fn tile_name(name: SharedString) -> AnyElement {
         .text_center()
         .line_clamp(2)
         .text_ellipsis()
-        .text_size(theme::fs_12())
+        .text_size(theme::file_meta())
         .child(name)
         .into_any_element()
 }

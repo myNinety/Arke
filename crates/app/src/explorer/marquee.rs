@@ -220,7 +220,7 @@ impl Explorer {
         let depth = self.tree_active().then(|| self.tree_row(ix).depth);
         let lead = self.name_lead(depth);
         if x < lead {
-            return x < lead - layout::col_gap() - theme::icon();
+            return x < lead - layout::col_gap() - theme::file_icon();
         }
         // Past the lead the Name column is blank but for the name, which told already. The
         // column view's rows have nothing else to drag by (the folder arrow is a sign, not text).

@@ -274,10 +274,10 @@ impl Explorer {
     /// density's.
     pub(crate) fn row_height(&self) -> Pixels {
         match self.display.density {
-            Density::Compact => theme::h_row_compact(),
-            _ if self.pane.split => theme::h_row_tight(),
-            Density::Standard => theme::h_row(),
-            Density::Comfortable => theme::h_row_comfortable(),
+            Density::Compact => theme::file_size(theme::h_row_compact()),
+            _ if self.pane.split => theme::file_size(theme::h_row_tight()),
+            Density::Standard => theme::file_size(theme::h_row()),
+            Density::Comfortable => theme::file_size(theme::h_row_comfortable()),
         }
     }
 

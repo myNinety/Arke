@@ -28,12 +28,12 @@ use super::{Explorer, Step, ViewList, ViewMode};
 
 /// The narrowest cell an item takes (icon, a short name and the row's padding).
 pub(super) fn min_cell() -> Pixels {
-    crate::theme::scaled_px(140.)
+    crate::theme::file_size(crate::theme::scaled_px(140.))
 }
 
 /// The widest: a longer name is cut off with an ellipsis, and its tooltip has it whole.
 pub(super) fn max_cell() -> Pixels {
-    crate::theme::scaled_px(320.)
+    crate::theme::file_size(crate::theme::scaled_px(320.))
 }
 
 /// Blank between two columns, so the highlights of items side by side don't touch.
