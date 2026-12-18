@@ -81,10 +81,10 @@ mod sort_filter;
 mod sortopts;
 mod status_chip;
 mod status_total;
-mod vcs;
 mod toolbar;
 mod top_bar;
 mod tree;
+mod vcs;
 #[cfg(test)]
 pub(crate) use sizes::{FolderSize, outdate as outdate_sizes};
 mod view;
