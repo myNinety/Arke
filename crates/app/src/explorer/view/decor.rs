@@ -24,6 +24,7 @@ use super::super::Explorer;
 use super::super::cloud::States;
 use super::super::details::{link_arrow, with_link_badge};
 use super::super::ops::CutMarks;
+use super::super::vcs;
 use super::cells::{
     entry_icon, folder_with_pictures, known_folder_icon, known_glyph, lists_shares, own_visual,
     with_app_badge,
@@ -55,6 +56,8 @@ pub(in crate::explorer) struct Marks {
     /// tile shows two lines of the name.
     pub(in crate::explorer) cut_off: Vec<bool>,
     pub(in crate::explorer) cloud: CloudMarks,
+    /// Only names relative to the folder scanned for version control can use its status map.
+    pub(in crate::explorer) vcs_here: bool,
 }
 
 /// Where the items' cloud states come from.
@@ -114,6 +117,7 @@ pub(in crate::explorer) struct Decoration {
     link: bool,
     app: Option<Arc<RenderImage>>,
     cloud: Option<CloudStatus>,
+    vcs: Option<arke_platform::svn::Status>,
     hidden: bool,
     cut: bool,
     tip: Option<SharedString>,
@@ -131,6 +135,7 @@ impl Explorer {
         icon: Pixels,
         cx: &mut Context<Self>,
     ) -> Marks {
+        self.vcs_shown(entries, items.clone(), cx);
         let apps = self.badges_for(entries, items.clone(), &images, icon, cx);
         let here = self.current_path();
         Marks {
@@ -140,6 +145,7 @@ impl Explorer {
             known: self.known_folders(here, entries, items, cx),
             cut: self.cut_flags(names, cx),
             cut_off: Vec::new(),
+            vcs_here: true,
             cloud: CloudMarks::Listed(
                 here.is_some_and(|p| self.in_cloud(p)),
                 self.cloud.snapshot(),
@@ -162,6 +168,7 @@ impl Explorer {
             known: self.known_folders(Some(root), hits, 0..hits.len(), cx),
             cut: self.hits_cut(root, hits, cx),
             cloud: CloudMarks::Found(here && self.in_cloud(root), self.cloud.snapshot()),
+            vcs_here: here,
             // The icons are too small for an app's badge, as in the other rows.
             ..Marks::default()
         }
@@ -248,6 +255,11 @@ impl Explorer {
             link: entry.is_link(),
             app: marks.apps.get(k).cloned().flatten(),
             cloud: marks.cloud.of(entry),
+            vcs: if marks.vcs_here {
+                self.vcs.get(entry)
+            } else {
+                None
+            },
             hidden: entry.dimmed(),
             cut: marks.cut.get(k).copied().unwrap_or(false),
             tip: cut_off.then(|| whole_name(entry)),
@@ -375,7 +387,22 @@ impl Decoration {
         } else {
             visual
         };
-        with_app_badge(visual, self.app.clone(), icon)
+        let visual = with_app_badge(visual, self.app.clone(), icon);
+        let Some(status) = self.vcs else {
+            return visual;
+        };
+        #[cfg(test)]
+        self.drew("vcs");
+        div()
+            .relative()
+            .flex_none()
+            .child(visual)
+            .child(vcs::badge(status, icon))
+            .into_any_element()
+    }
+
+    pub(super) fn vcs_on_picture(&self, icon: Pixels) -> Option<Div> {
+        self.vcs.map(|status| vcs::badge(status, icon))
     }
 
     #[cfg(test)]

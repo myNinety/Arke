@@ -406,6 +406,7 @@ impl Explorer {
             .map(|tile| decor.dress(tile))
             .child(body)
             .children(arrow)
+            .children(picture.and_then(|_| decor.vcs_on_picture(icon)))
             .child(selection_layer(state, radius, &group))
             .children(caption)
             .children(play)

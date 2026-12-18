@@ -22,6 +22,7 @@
 pub mod disc;
 pub mod env_sync;
 pub mod error;
+pub mod git;
 pub mod hotkey;
 pub mod http;
 #[cfg(target_os = "linux")]
@@ -31,6 +32,7 @@ pub mod menu_handler;
 pub mod op_summary;
 pub mod paths;
 pub mod shell_new;
+pub mod svn;
 pub mod takeover;
 pub mod tray;
 pub mod types;
