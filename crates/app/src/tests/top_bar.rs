@@ -173,6 +173,7 @@ const LONG_QUERY: &str = "quarterly budget review summary for the acme corporati
 #[gpui::test]
 fn quick_match_switches_keep_text_and_caret(cx: &mut TestAppContext) {
     let (_ws, view, cx) = open_deep(cx, 1600.);
+    screen::connect(cx);
     let input = view.update(cx, |v, _| v.filter_input_for_test());
     cx.dispatch_action(FocusFilter);
     cx.simulate_input("report");
@@ -185,11 +186,19 @@ fn quick_match_switches_keep_text_and_caret(cx: &mut TestAppContext) {
         assert_eq!(input.read_with(cx, |i, _| i.selection()), 3..3);
         assert!(!super::search::panel_shown(cx));
     }
-    let options = |cx: &mut VisualTestContext| view.update(cx, |v, _| v.match_options_for_test());
-    let on = options(cx);
-    assert!(on.regex && on.case_sensitive && on.whole_word);
+    let check_switches = |cx: &mut VisualTestContext, expected: &str| {
+        let screen = screen::Screen::read(cx);
+        for label in [
+            t!("filter.regex"),
+            t!("filter.match_case"),
+            t!("filter.whole_word"),
+        ] {
+            assert_eq!(screen.named(&label).toggled(), Some(expected), "{label}");
+        }
+    };
+    check_switches(cx, "True");
     cx.simulate_keystrokes("alt-r alt-c alt-w");
-    assert_eq!(options(cx), arke_core::index_query::MatchOptions::default());
+    check_switches(cx, "False");
     cx.simulate_resize(size(px(620.), px(650.)));
     settle(cx);
     assert!(cx.debug_bounds("quick-word").is_none());

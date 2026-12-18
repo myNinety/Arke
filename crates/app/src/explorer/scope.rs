@@ -1151,11 +1151,6 @@ impl Explorer {
             .into_any_element()
     }
 
-    #[cfg(test)]
-    pub(crate) const fn match_options_for_test(&self) -> iq::MatchOptions {
-        self.search.options
-    }
-
     pub(super) fn inline_options(&self, cx: &mut Context<Self>) -> AnyElement {
         let mut options = self.search.options;
         div()
