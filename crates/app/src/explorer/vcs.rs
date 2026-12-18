@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use arke_core::Entry;
 use arke_platform::svn::{Status, cached, changes, immediate};
-use gpui::{Context, Div, Pixels, Task, div, prelude::*, rgb};
+use gpui::{Context, Div, Pixels, Task, div, prelude::*};
 
 use super::{Explorer, spawn_thread};
 use crate::theme;
@@ -377,12 +377,12 @@ mod tests {
 /// Leave the lower corners free for the shortcut arrow and default application.
 pub(super) fn badge(status: Status, icon: Pixels) -> Div {
     let (glyph, color) = match status {
-        Status::Normal => ("✓", 0x15803d),
-        Status::Modified => ("!", 0xcf3030),
-        Status::Added => ("+", 0x1769c2),
-        Status::Deleted => ("−", 0x9f2936),
-        Status::Conflict => ("×", 0xb75c00),
-        Status::Unversioned => ("?", 0x626b79),
+        Status::Normal => ("✓", theme::VCS_NORMAL),
+        Status::Modified => ("!", theme::VCS_MODIFIED),
+        Status::Added => ("+", theme::VCS_ADDED),
+        Status::Deleted => ("−", theme::VCS_DELETED),
+        Status::Conflict => ("×", theme::VCS_CONFLICT),
+        Status::Unversioned => ("?", theme::VCS_UNVERSIONED),
     };
     let side = (icon * 0.4).clamp(theme::s_12(), theme::s_20());
     div()
@@ -391,8 +391,8 @@ pub(super) fn badge(status: Status, icon: Pixels) -> Div {
         .left_0()
         .size(side)
         .rounded(theme::R_FULL)
-        .bg(rgb(color))
-        .text_color(rgb(0xffffff))
+        .bg(color)
+        .text_color(theme::VCS_INK)
         .font_weight(theme::FW_STRONG)
         .text_size(side * 0.85)
         .line_height(side)

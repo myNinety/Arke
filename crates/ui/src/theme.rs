@@ -1722,6 +1722,20 @@ pub fn uac_blue() -> Rgba {
 pub fn uac_gold() -> Rgba {
     hex(0xf9c21b)
 }
+/// Fixed colors for version control badges. Each state also has a distinct glyph.
+pub const VCS_INK: Rgba = hex(0xffffff);
+/// Background for normal items in a working copy.
+pub const VCS_NORMAL: Rgba = hex(0x15803d);
+/// Background for modified items in a working copy.
+pub const VCS_MODIFIED: Rgba = hex(0xcf3030);
+/// Background for added items in a working copy.
+pub const VCS_ADDED: Rgba = hex(0x1769c2);
+/// Background for deleted items in a working copy.
+pub const VCS_DELETED: Rgba = hex(0x9f2936);
+/// Background for conflict items in a working copy.
+pub const VCS_CONFLICT: Rgba = hex(0xb75c00);
+/// Background for unversioned items in a working copy.
+pub const VCS_UNVERSIONED: Rgba = hex(0x626b79);
 /// Cloud file available on this device (status icon, always paired with an icon).
 pub fn synced() -> Rgba {
     p().synced
