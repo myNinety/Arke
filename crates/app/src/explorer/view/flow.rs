@@ -159,7 +159,7 @@ impl Explorer {
         let key = WidthKey {
             extensions: self.display.show_extensions,
             checkboxes: self.display.show_checkboxes,
-            text: theme::fs_14(),
+            text: theme::file_text(),
         };
         if let Some(known) = self.list_flow.width_for(entries, key) {
             return known;
@@ -230,5 +230,5 @@ impl Explorer {
 
 /// `name` as wide as a row draws it.
 fn name_width(window: &Window, name: &str) -> Pixels {
-    super::super::details::text_width(window, name, theme::fs_14(), gpui::FontWeight::NORMAL)
+    super::super::details::text_width(window, name, theme::file_text(), gpui::FontWeight::NORMAL)
 }

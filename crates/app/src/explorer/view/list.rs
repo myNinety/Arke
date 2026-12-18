@@ -544,7 +544,14 @@ impl Explorer {
         let images = self.media_for(&entries, range.clone(), false, cx);
         let marks = Marks {
             cut_off: tips,
-            ..self.marks(&entries, &visible, range.clone(), images, theme::icon(), cx)
+            ..self.marks(
+                &entries,
+                &visible,
+                range.clone(),
+                images,
+                theme::file_icon(),
+                cx,
+            )
         };
         let renaming = self
             .renaming
@@ -590,8 +597,8 @@ impl Explorer {
                                 entry,
                                 decor.visual(
                                     entry,
-                                    theme::icon(),
-                                    theme::icon(),
+                                    theme::file_icon(),
+                                    theme::file_icon(),
                                     self.measured.ui_scale,
                                 ),
                                 cx,
@@ -641,7 +648,7 @@ impl Explorer {
             f32::from(if thumbnails {
                 self.tile().icon
             } else {
-                theme::icon()
+                theme::file_icon()
             }),
             self.measured.ui_scale,
         );
@@ -792,7 +799,7 @@ impl Explorer {
                 SharedString::default(),
                 RenamePlace::Tile,
                 None,
-                theme::s_24(),
+                theme::file_size(theme::s_24()),
             ),
             None => div()
                 .debug_selector({
@@ -805,7 +812,7 @@ impl Explorer {
                 // Two lines can't fit (long name with no break points): ellipsize the second line
                 // rather than clipping the sides.
                 .text_ellipsis()
-                .text_size(theme::fs_12())
+                .text_size(theme::file_meta())
                 .child(shown)
                 .on_mouse_down(
                     MouseButton::Left,
@@ -949,9 +956,9 @@ impl Explorer {
                             .flex()
                             .flex_col()
                             .items_center()
-                            .pt(theme::s_4())
-                            .px(theme::s_4())
-                            .gap(theme::s_4())
+                            .pt(theme::file_size(theme::s_4()))
+                            .px(theme::file_size(theme::s_4()))
+                            .gap(theme::file_size(theme::s_4()))
                             .map(|tile| decor.dress(tile))
                             // Just copied: a flash under the tile's content.
                             .children(flash_at(flash.as_ref(), k).map(|s| copy_flash(s, true)))
@@ -1494,8 +1501,8 @@ impl Explorer {
                     .children(check)
                     .child(decor.visual(
                         entry,
-                        theme::icon(),
-                        theme::icon(),
+                        theme::file_icon(),
+                        theme::file_icon(),
                         self.measured.ui_scale,
                     ))
                     .child(
@@ -1523,7 +1530,7 @@ impl Explorer {
                                     .flex_1()
                                     .min_w_0()
                                     .truncate()
-                                    .text_size(theme::fs_12())
+                                    .text_size(theme::file_meta())
                                     .text_color(theme::text_muted())
                                     .child(SharedString::from(line))
                             }))
@@ -1557,7 +1564,7 @@ impl Explorer {
         let rel = Arc::clone(rel);
         location_box(crate::prefs::width(crate::prefs::Col::Location))
             .debug_selector(move || format!("location:{rel}"))
-            .text_size(theme::fs_12())
+            .text_size(theme::file_meta())
             .text_color(theme::text_muted())
             .cursor_pointer()
             .hover(|s| s.text_color(theme::text()).underline())
@@ -1709,6 +1716,7 @@ impl Explorer {
         self.refresh_flash
             .list(div(), window)
             .id("file-list")
+            .text_size(theme::file_text())
             .debug_selector(|| "file-list".to_owned())
             .a11y_list(|| self.list_a11y_label(), count)
             .key_context("FileList")

@@ -196,7 +196,7 @@ pub(super) fn font(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
     font_card(p.s, &p.panel.fonts, p.ui)
 }
 
-/// The interface's size; the list's density is a line under it (#230).
+/// The interface's size; file scale and row density follow it (#230).
 pub(super) fn ui_scale(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
     card(
         Icon::Density,
@@ -210,6 +210,78 @@ pub(super) fn ui_scale(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyEleme
             p.ui,
         ),
     )
+}
+
+/// File items relative to the rest of the interface.
+pub(super) fn file_scale(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
+    let field = crate::components::field(&p.panel.file_scale_input, p.window, cx)
+        .debug_selector(|| "file-scale-input".to_owned())
+        .w(theme::scaled_px(72.))
+        .h(theme::h_ctl_sm());
+    sub_row(
+        t!("settings.file_scale"),
+        div()
+            .flex()
+            .items_center()
+            .gap(theme::s_8())
+            .child(
+                div()
+                    .text_color(theme::text_muted())
+                    .text_size(theme::fs_12())
+                    .child(format!(
+                        "{}% – {}%",
+                        theme::FILE_SCALE_MIN,
+                        theme::FILE_SCALE_MAX
+                    )),
+            )
+            .child(field)
+            .child("%")
+            .into_any_element(),
+    )
+}
+
+impl SettingsPanel {
+    pub(super) fn on_file_scale_input(
+        &mut self,
+        _: &Entity<TextInput>,
+        event: &InputEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            InputEvent::Changed => return,
+            InputEvent::Cancel => self.sync_file_scale(cx),
+            InputEvent::Confirm => self.commit_file_scale(cx),
+        }
+        // Blur also commits when the user clicks away.
+        window.focus(&self.focus, cx);
+    }
+
+    pub(super) fn commit_file_scale(&self, cx: &mut Context<Self>) {
+        let text = self.file_scale_input.read(cx).committed_text();
+        let raw = text.trim();
+        let number = raw.strip_suffix(['%', '％']).unwrap_or(raw).trim();
+        if let Ok(value) = number.parse::<u32>() {
+            let pct = value.clamp(theme::FILE_SCALE_MIN, theme::FILE_SCALE_MAX);
+            if pct != SettingsStore::global(cx).read(cx).settings.file_scale {
+                set(cx, |s| s.file_scale = pct);
+            }
+        }
+        self.sync_file_scale(cx);
+    }
+
+    pub(super) fn sync_file_scale(&self, cx: &mut Context<Self>) {
+        let text = SettingsStore::global(cx)
+            .read(cx)
+            .settings
+            .file_scale
+            .to_string();
+        self.file_scale_input.update(cx, |input, cx| {
+            if input.text() != text {
+                input.set_text(text, cx);
+            }
+        });
+    }
 }
 
 /// How tightly the list's rows are packed.

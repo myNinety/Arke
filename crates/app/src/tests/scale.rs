@@ -31,16 +31,55 @@ fn interface_scale_multiplies_themed_sizes() {
 fn interface_scale_and_sidebar_width_persist() {
     let s = Settings {
         ui_scale: 125,
+        file_scale: 90,
         sidebar_width: 300.,
         ..Settings::default()
     };
     let json = serde_json::to_string(&s).unwrap();
     let back: Settings = serde_json::from_str(&json).unwrap();
     assert_eq!(back.ui_scale, 125);
+    assert_eq!(back.file_scale, 90);
     assert!((back.sidebar_width - 300.).abs() < 1e-3);
     let old: Settings = serde_json::from_str(r#"{"density":"compact"}"#).unwrap();
     assert_eq!(old.ui_scale, 100);
+    assert_eq!(old.file_scale, 100);
+    let legacy: Settings = serde_json::from_str(r#"{"file_scale":80}"#).unwrap();
+    assert_eq!(legacy.file_scale, 90);
     assert!(old.sidebar_width.abs() < 1e-3);
+}
+
+/// Custom percentages are committed on Enter or focus loss. Escape discards the draft.
+#[gpui::test]
+fn file_scale_input_accepts_custom_percentages(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\s", vec![file("a.txt", 1)]);
+    let (ws, cx) = setup_workspace_with(cx, fs, Arc::default(), r"C:\s");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\s"));
+    cx.simulate_resize(gpui::size(px(1200.), px(1600.)));
+    cx.dispatch_action(crate::workspace::OpenSettings);
+    cx.run_until_parked();
+    settings_category(cx, &t!("settings.appearance"));
+    for (text, key, expected) in [
+        ("113", "enter", 113),
+        ("125", "escape", 113),
+        ("abc", "enter", 113),
+        ("80", "enter", 90),
+        ("155", "enter", 150),
+        ("107%", "tab", 107),
+    ] {
+        click_drawn(cx, "file-scale-input");
+        cx.simulate_keystrokes("ctrl-a");
+        cx.simulate_input(text);
+        cx.simulate_keystrokes(key);
+        cx.run_until_parked();
+        assert_eq!(
+            settings(cx).file_scale,
+            expected,
+            "{text} followed by {key}"
+        );
+        assert_eq!(settings(cx).ui_scale, 100);
+    }
 }
 
 /// Changing the scale in the settings store resizes the open window right away.
@@ -60,8 +99,27 @@ fn changing_the_interface_scale_applies_live(cx: &mut TestAppContext) {
     assert_eq!(theme::scale_pct(), 150);
     let row_after = view.update(cx, |v, _| v.row_height());
     assert_eq!(row_after, row_before * 1.5);
+    let sidebar = theme::sidebar_full_width();
+    let tile = view.update(cx, |v, _| v.tile());
     cx.update(|_, cx| {
-        SettingsStore::global(cx).update(cx, |s, cx| s.update(|st| st.ui_scale = 80, cx));
+        SettingsStore::global(cx).update(cx, |s, cx| s.update(|st| st.file_scale = 125, cx));
+    });
+    cx.run_until_parked();
+    assert_eq!(view.update(cx, |v, _| v.row_height()), row_after * 1.25);
+    assert_eq!(view.update(cx, |v, _| v.tile().w), tile.w * 1.25);
+    assert_eq!(theme::file_icon(), px(30.));
+    assert_eq!(theme::file_text(), px(26.25));
+    assert_eq!(theme::sidebar_full_width(), sidebar);
+    cx.update(|_, cx| {
+        SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(
+                |st| {
+                    st.ui_scale = 80;
+                    st.file_scale = 100;
+                },
+                cx,
+            )
+        });
     });
     cx.run_until_parked();
     assert_eq!(theme::scale_pct(), 80);

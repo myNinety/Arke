@@ -65,7 +65,10 @@ pub(super) fn list_gutter() -> Pixels {
 /// what it was before the inset (#448): the inset took the place of 8 px once counted as a left
 /// margin the paper doesn't have.
 pub(super) fn row_chrome() -> Pixels {
-    paper_margin() + theme::list_inset() + theme::scaled_px(8. + 24. + 12. + 16. + 16. + 12.)
+    paper_margin()
+        + theme::list_inset()
+        + theme::scaled_px(8. + 24. + 12. + 16. + 12.)
+        + theme::file_icon()
 }
 /// What a pane's box loses before its rows: [`paper_margin()`], the list's left inset and right
 /// padding, and [`list_gutter()`].
@@ -229,7 +232,7 @@ fn list_min(input: &FitInput) -> Pixels {
     let width = |col: Col| input.col_w[col as usize];
     let mut fixed = row_chrome() + name_min();
     if input.checkboxes {
-        fixed += theme::icon() + gap;
+        fixed += theme::file_icon() + gap;
     }
     // Search modified/size are always shown; fall back to the default widths if switched off.
     if input.columns_view {

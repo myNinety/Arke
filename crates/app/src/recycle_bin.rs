@@ -1095,7 +1095,7 @@ impl RecycleBin {
     /// How many rows the list shows at once: what Page Up and Page Down move by.
     fn page_rows(&self) -> usize {
         let height = self.scroll.0.borrow().base_handle.bounds().size.height;
-        ((height / theme::h_row()).floor() as usize).max(1)
+        ((height / theme::file_size(theme::h_row())).floor() as usize).max(1)
     }
 
     /// Moves the cursor (and the selection, as in the file list) by `step`.
@@ -1187,7 +1187,7 @@ impl RecycleBin {
         let a = marquee.start - origin;
         let b = marquee.current - origin - offset;
         let (top, bottom) = (a.y.min(b.y) - theme::s_4(), a.y.max(b.y) - theme::s_4());
-        let height = theme::h_row();
+        let height = theme::file_size(theme::h_row());
         let mut selected = marquee.base.clone();
         let mut last = None;
         if bottom >= px(0.) {
@@ -1967,7 +1967,7 @@ impl RecycleBin {
             .border_color(theme::line())
             .text_size(theme::fs_12())
             .text_color(theme::text_subtle())
-            .child(div().w(theme::icon()).flex_none())
+            .child(div().w(theme::file_icon()).flex_none())
             .child(self.header_cell(t!("col.name"), Column::Name, None, cx))
             .when(wide, |d| {
                 d.child(self.header_cell(
@@ -2167,10 +2167,11 @@ impl RecycleBin {
                 let label = || item_a11y_label(item, &deleted, &size);
                 let row = div()
                     .id(("recycle-row", ix))
+                    .text_size(theme::file_text())
                     .a11y_item(row, selected, self.cursor == Some(ix), label)
                     .relative()
                     .w_full()
-                    .h(theme::h_row())
+                    .h(theme::file_size(theme::h_row()))
                     .px(theme::s_12())
                     .gap(theme::s_12())
                     .flex()
@@ -2189,8 +2190,8 @@ impl RecycleBin {
                     .child(entry_visual(
                         &row_entry(item),
                         image,
-                        theme::icon(),
-                        theme::icon(),
+                        theme::file_icon(),
+                        theme::file_icon(),
                         self.scale,
                     ))
                     .child(
@@ -2264,7 +2265,7 @@ impl RecycleBin {
             .read(cx)
             .settings
             .show_thumbnails;
-        let icon = f32::from(theme::icon());
+        let icon = f32::from(theme::file_icon());
         let icon_px = crate::media::icon_source_px(icon, self.scale);
         let thumb_px = thumbnails.then(|| arke_core::thumbs::source_size(icon, self.scale.max(1.)));
         let keys: Vec<Option<MediaKey>> = range

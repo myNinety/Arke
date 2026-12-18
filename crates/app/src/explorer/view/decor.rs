@@ -176,7 +176,7 @@ impl Explorer {
         cx: &mut Context<Self>,
     ) -> Vec<Option<Arc<RenderImage>>> {
         let icon_px =
-            crate::media::icon_source_px(f32::from(theme::icon()), self.measured.ui_scale);
+            crate::media::icon_source_px(f32::from(theme::file_icon()), self.measured.ui_scale);
         // Hits of a search of the whole PC (no root) are on any drive, the others on one.
         let allowed = (!root.as_os_str().is_empty()).then(|| self.media_ok(root, cx));
         let keys: Vec<Option<MediaKey>> = hits
@@ -418,7 +418,7 @@ impl Decoration {
                 .child(
                     svg()
                         .path(icon.path())
-                        .size(theme::icon())
+                        .size(theme::file_icon())
                         .text_color(color),
                 ),
         )
@@ -429,7 +429,7 @@ impl Decoration {
     pub(super) fn cloud_on_tile(&self, ix: usize) -> Option<Stateful<Div>> {
         Some(
             self.cloud_badge(ix)?
-                .size(theme::s_20())
+                .size(theme::file_size(theme::s_20()))
                 .flex()
                 .items_center()
                 .justify_center()

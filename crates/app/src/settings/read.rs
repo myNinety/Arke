@@ -88,6 +88,10 @@ macro_rules! settings {
             // (the file, a backup, a plain `serde_json` read) leaves them out.
             keys.retain(|key, _| !HANDLED_KEYS.contains(&key.as_str()));
             *other = keys;
+            // Older versions offered an 80% preset.
+            settings.file_scale = settings.file_scale.clamp(
+                crate::theme::FILE_SCALE_MIN, crate::theme::FILE_SCALE_MAX,
+            );
             Ok(settings)
         }
     };
@@ -102,7 +106,7 @@ settings! {
         search_skipped_drives search_excluded net_places net_places_removed remote_places
         insecure_http dav_redirects place_names favorite_names favorite_files hidden_places sidebar_collapsed
         sidebar_peek sidebar_follow
-        layout_tip_seen font background_image background_opacity ui_scale sidebar_width
+        layout_tip_seen font background_image background_opacity ui_scale file_scale sidebar_width
         sidebar_split show_hidden show_extensions show_thumbnails network_thumbnails
         sort_descending default_icon_size remember_folder_views keep_running open_folders_in_arke
         win_e_opens_arke single_window swipe_nav fast_recycle fast_copy confirm_recycle

@@ -331,9 +331,9 @@ impl Explorer {
     /// Height of a parent column row.
     fn parent_row_h(&self) -> Pixels {
         if self.display.density == Density::Compact {
-            theme::h_row_compact()
+            theme::file_size(theme::h_row_compact())
         } else {
-            theme::h_row_tight()
+            theme::file_size(theme::h_row_tight())
         }
     }
 
@@ -372,7 +372,7 @@ impl Explorer {
         // compete.
         let images: Vec<Option<Arc<gpui::RenderImage>>> = if self.media_ok(&dir, cx) {
             let icon_px =
-                crate::media::icon_source_px(f32::from(theme::icon()), self.measured.ui_scale);
+                crate::media::icon_source_px(f32::from(theme::file_icon()), self.measured.ui_scale);
             let keys: Vec<Option<MediaKey>> = range
                 .clone()
                 .map(|ix| {
@@ -440,8 +440,8 @@ impl Explorer {
                     .map(|row| decor.dress(row))
                     .child(decor.visual(
                         entry,
-                        theme::icon(),
-                        theme::icon(),
+                        theme::file_icon(),
+                        theme::file_icon(),
                         self.measured.ui_scale,
                     ))
                     .child(div().flex_1().min_w_0().truncate().child(decor.name()))
@@ -520,7 +520,7 @@ impl Explorer {
                     .when(current, |d| d.bg(theme::selection()))
                     .when(!current, |d| d.hover(|s| s.bg(theme::wash())))
                     .text_color(theme::text())
-                    .child(crate::assets::tinted(icon, theme::icon(), theme::text_muted()))
+                    .child(crate::assets::tinted(icon, theme::file_icon(), theme::text_muted()))
                     .child(div().flex_1().min_w_0().truncate().child(label))
                     .child(chevron());
                 accept_drops(row, root, Role::Column, true, &me)
@@ -535,6 +535,7 @@ impl Explorer {
     /// Left column of the column view.
     pub(super) fn render_parent_column(&self, cx: &mut Context<Self>) -> AnyElement {
         let column = div()
+            .text_size(theme::file_text())
             .debug_selector(|| "parent-column".to_owned())
             .w(self.parent_column_drawn())
             .flex_none()
@@ -760,7 +761,7 @@ impl Explorer {
                 let mut room = width - self.current_row_chrome(Self::column_row_tail_shown(entry));
                 // The sync or compare badge after the name, roughly.
                 if in_cloud {
-                    room -= theme::s_12() + theme::icon();
+                    room -= theme::s_12() + theme::file_icon();
                 }
                 if self.compare_mark(&entry.name).is_some() {
                     room -= theme::s_12() + crate::theme::scaled_px(64.);
@@ -908,7 +909,7 @@ fn parent_empty(column: Div, dir: &Path) -> AnyElement {
 /// Room a parent column row takes besides its name: the column's border, the list's and the
 /// row's padding, the icon, and the folder arrow (`chevron`).
 fn parent_row_chrome(chevron: bool) -> Pixels {
-    let mut w = px(1.) + theme::s_8() * 4. + theme::icon() + theme::s_8();
+    let mut w = px(1.) + theme::s_8() * 4. + theme::file_icon() + theme::s_8();
     if chevron {
         w += theme::s_8() + theme::icon_sm();
     }
@@ -917,7 +918,7 @@ fn parent_row_chrome(chevron: bool) -> Pixels {
 
 /// Width of a row's name as drawn.
 fn name_width(window: &Window, name: &str) -> Pixels {
-    super::details::text_width(window, name, theme::fs_14(), gpui::FontWeight::NORMAL)
+    super::details::text_width(window, name, theme::file_text(), gpui::FontWeight::NORMAL)
 }
 
 fn chevron() -> impl IntoElement {

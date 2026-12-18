@@ -27,7 +27,7 @@ enum Check {
 fn check_box(state: Check, visible: bool) -> gpui::Div {
     let on = state != Check::Off;
     div()
-        .size(theme::icon())
+        .size(theme::file_icon())
         .flex_none()
         .flex()
         .items_center()
@@ -44,7 +44,7 @@ fn check_box(state: Check, visible: bool) -> gpui::Div {
             Check::On => Some(
                 svg()
                     .path(Icon::Check.path())
-                    .size(theme::icon_sm())
+                    .size(theme::file_size(theme::icon_sm()))
                     .text_color(theme::on_signal())
                     .into_any_element(),
             ),
