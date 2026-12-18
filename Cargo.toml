@@ -89,6 +89,7 @@ ruzstd = "0.9"
 # CRC-32 of the zstd entries ruzstd decodes; already in the build through flate2
 crc32fast = "1"
 # Content search: SIMD block scan for the needle (already in the build through regex and gpui)
+regex = "1"
 aho-corasick = "1"
 memchr = "2"
 tar = "0.4"

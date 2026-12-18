@@ -44,6 +44,9 @@ actions!(
     explorer,
     [
         PanelEnter,
+        ToggleRegex,
+        ToggleMatchCase,
+        ToggleWholeWord,
         BoxNext,
         PanelUp,
         PanelDown,
@@ -73,6 +76,9 @@ pub(crate) fn bind_keys(cx: &mut App) {
         // stop (`workspace.rs`).
         KeyBinding::new("tab", BoxNext, filter),
         KeyBinding::new("alt-down", PanelEnter, filter),
+        KeyBinding::new("alt-r", ToggleRegex, filter),
+        KeyBinding::new("alt-c", ToggleMatchCase, filter),
+        KeyBinding::new("alt-w", ToggleWholeWord, filter),
         KeyBinding::new("up", PanelUp, panel),
         KeyBinding::new("down", PanelDown, panel),
         KeyBinding::new("left", PanelLeft, panel),
@@ -89,6 +95,33 @@ pub(crate) fn bind_keys(cx: &mut App) {
     ]);
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NameOption {
+    Regex,
+    Case,
+    Word,
+}
+
+impl NameOption {
+    const ALL: [Self; 3] = [Self::Regex, Self::Case, Self::Word];
+
+    pub(crate) fn label(self) -> String {
+        match self {
+            Self::Regex => t!("filter.regex").into_owned(),
+            Self::Case => t!("filter.match_case").into_owned(),
+            Self::Word => t!("filter.whole_word").into_owned(),
+        }
+    }
+
+    fn flag(self, options: &mut iq::MatchOptions) -> &mut bool {
+        match self {
+            Self::Regex => &mut options.regex,
+            Self::Case => &mut options.case_sensitive,
+            Self::Word => &mut options.whole_word,
+        }
+    }
+}
+
 /// A keyboard stop in the search panel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PanelItem {
@@ -100,6 +133,7 @@ pub(crate) enum PanelItem {
     Filter(Facet),
     ClearFilters,
     Contents,
+    Name(NameOption),
 }
 
 /// The search panel's own state: the filter menu open in it and its highlighted row, the
@@ -450,6 +484,15 @@ impl Explorer {
         el.on_action(cx.listener(|this, _: &PanelEnter, window, cx| {
             this.enter_panel(window, cx);
         }))
+        .on_action(cx.listener(|this, _: &ToggleRegex, _, cx| {
+            this.toggle_name_option(NameOption::Regex, cx);
+        }))
+        .on_action(cx.listener(|this, _: &ToggleMatchCase, _, cx| {
+            this.toggle_name_option(NameOption::Case, cx);
+        }))
+        .on_action(cx.listener(|this, _: &ToggleWholeWord, _, cx| {
+            this.toggle_name_option(NameOption::Word, cx);
+        }))
         .on_action(cx.listener(|_, _: &BoxNext, _, cx| {
             cx.emit(ExplorerEvent::StepStop(true));
         }))
@@ -464,7 +507,10 @@ impl Explorer {
 
     /// Keyboard stops of the panel, row by row, as drawn.
     pub(crate) fn panel_rows(&self, cx: &App) -> Vec<Vec<PanelItem>> {
-        let mut rows = vec![Scope::ALL.map(PanelItem::Scope).to_vec()];
+        let mut rows = vec![
+            NameOption::ALL.map(PanelItem::Name).to_vec(),
+            Scope::ALL.map(PanelItem::Scope).to_vec(),
+        ];
         if self.scope() == Scope::Computer {
             let (service, rebuild) = index_control_state(cx);
             let controls: Vec<PanelItem> = [
@@ -588,6 +634,7 @@ impl Explorer {
                 self.clear_filters(window, cx);
                 self.panel.cursor = PanelItem::Filter(Facet::Type);
             }
+            PanelItem::Name(option) => self.toggle_name_option(option, cx),
             PanelItem::Contents => {
                 if self.contents_usable() {
                     self.toggle_contents(window, cx);
@@ -697,15 +744,21 @@ impl Explorer {
         self.pc_query.serial += 1;
         let serial = self.pc_query.serial;
         // The index has names only: `content:` is left out (the result area says so).
-        let query = iq::without_content(&self.query).trim().to_string();
+        let mut query = iq::Query::folder(
+            &self.query,
+            crate::platform::sys::clock(),
+            self.search.options,
+        );
+        query.content = None;
+        self.search.invalid_pattern = query.invalid_pattern();
         let search = GlobalSearch::global(cx).and_then(|g| {
             let g = g.read(cx);
             self.pc_query.count = g.total_count();
-            if query.is_empty() || !g.enabled() {
+            if query.is_empty() || query.invalid_pattern() || !g.enabled() {
                 None
             } else {
                 // Similar names (#396) only once asked for, or when none match as typed.
-                g.search(query.clone(), MAX_COMPUTER_HITS, self.similar_opened(), cx)
+                g.search(query, MAX_COMPUTER_HITS, self.similar_opened(), cx)
             }
         });
         let Some(search) = search else {
@@ -1011,88 +1064,194 @@ impl Explorer {
         .into_owned()
     }
 
-    /// `always`: the chip leading the search box in the path box (tabs in the title bar), shown
-    /// whatever the scope, with a ▾ saying it opens the search panel.
+    /// At narrow widths this also holds the matching controls in its drop-down.
     pub(super) fn render_scope_chip(
         &self,
         focused: bool,
-        always: bool,
+        compact: bool,
+        icon_only: bool,
         cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
+    ) -> AnyElement {
         let scope = self.scope();
-        let here = scope == Scope::Here;
-        // "This folder" shows while the box holds a query, so the box says where it filters.
-        if here && self.query.is_empty() && !always {
-            return None;
+        let open =
+            focused && !self.panel.dismissed && (self.query.is_empty() || self.panel.strip_open);
+        let mut options = self.search.options;
+        let mut tip = vec![t!("scope.chip_tip").into_owned(), self.scope_chip_label()];
+        if compact {
+            tip.extend(
+                NameOption::ALL
+                    .into_iter()
+                    .filter(|o| *o.flag(&mut options))
+                    .map(NameOption::label),
+            );
         }
-        Some(
-            div()
-                .id("scope-chip")
-                .a11y_button(t!("scope.chip_tip"))
-                .aria_description(scope.label().to_string())
-                .h(theme::s_20())
-                .px(theme::s_6())
-                .flex()
-                .flex_none()
-                .items_center()
-                .gap(theme::s_4())
-                .rounded(theme::r_4())
-                .cursor_pointer()
-                .when(here, |d| {
-                    d.text_color(theme::text_muted())
-                        .hover(|s| s.bg(theme::wash_strong()))
-                })
-                .when(!here, |d| {
-                    d.bg(theme::signal_wash())
-                        .text_color(theme::text())
-                        .hover(|s| s.bg(theme::wash_strong()))
-                })
-                .text_size(theme::fs_12())
-                .child(
-                    svg()
-                        .path(scope.icon().path())
-                        .size(theme::icon_sm())
-                        .text_color(if here {
-                            theme::text_subtle()
-                        } else {
-                            theme::signal()
-                        }),
+        let tip = tip.join(" · ");
+        let selected = scope != Scope::Here || (compact && options != iq::MatchOptions::default());
+        div()
+            .id("scope-chip")
+            .debug_selector(|| "scope-chip".to_owned())
+            .a11y_button(t!("scope.chip_tip"))
+            .aria_description(tip.clone())
+            .aria_keyshortcuts("Alt+ArrowDown")
+            .h(theme::s_20())
+            .px(theme::s_6())
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(theme::s_4())
+            .rounded(theme::r_4())
+            .cursor_pointer()
+            .text_size(theme::fs_12())
+            .text_color(if selected {
+                theme::signal()
+            } else {
+                theme::text_muted()
+            })
+            .when(selected || open, |d| d.bg(theme::signal_wash()))
+            .hover(|s| s.bg(theme::wash_strong()))
+            .child(
+                svg()
+                    .path(scope.icon().path())
+                    .size(theme::icon_sm())
+                    .text_color(if selected {
+                        theme::signal()
+                    } else {
+                        theme::text_subtle()
+                    }),
+            )
+            .when(!icon_only, |d| {
+                d.child(
+                    div()
+                        .max_w(theme::scaled_px(120.))
+                        .truncate()
+                        .child(self.scope_chip_label()),
                 )
-                .when(!always, |d| d.child(self.scope_chip_label()))
-                // In the path box a long folder name is cut short, so the query keeps its room.
-                .when(always, |d| {
-                    d.max_w(crate::theme::scaled_px(160.))
-                        .child(
-                            div()
-                                .min_w_0()
-                                .truncate()
-                                .child(self.scope_chip_label()),
-                        )
-                        .child(
-                            svg()
-                                .path(Icon::ChevronRight.path())
-                                .size(theme::icon_sm())
-                                .flex_none()
-                                .with_transformation(gpui::Transformation::rotate(
-                                    gpui::radians(std::f32::consts::FRAC_PI_2),
-                                ))
-                                .text_color(theme::text_subtle()),
-                        )
-                })
-                // No tooltip while the strip it opens is showing: it would cover the strip.
-                .when(
-                    !(focused && (self.query.is_empty() || self.panel.strip_open)),
-                    |d| d.tooltip_below(t!("scope.chip_tip")),
-                )
-                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                    // Don't let the box's click select all text again.
-                    cx.stop_propagation();
-                    this.panel.strip_open = !this.panel.strip_open;
-                    this.panel.dismissed = false;
-                    this.keep_filter_focus(window, cx);
-                }))
-                .into_any_element(),
-        )
+            })
+            .child(
+                svg()
+                    .path(Icon::ChevronRight.path())
+                    .size(theme::icon_sm())
+                    .with_transformation(gpui::Transformation::rotate(gpui::radians(if open {
+                        -std::f32::consts::FRAC_PI_2
+                    } else {
+                        std::f32::consts::FRAC_PI_2
+                    })))
+                    .text_color(theme::text_subtle()),
+            )
+            .when(!open, |d| d.tooltip_below(tip))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                cx.stop_propagation();
+                this.keep_filter_focus(window, cx);
+                this.panel.menu = None;
+                this.panel.dismissed = open;
+                this.panel.strip_open = !open;
+                cx.notify();
+            }))
+            .into_any_element()
+    }
+
+    #[cfg(test)]
+    pub(crate) const fn match_options_for_test(&self) -> iq::MatchOptions {
+        self.search.options
+    }
+
+    pub(super) fn inline_options(&self, cx: &mut Context<Self>) -> AnyElement {
+        let mut options = self.search.options;
+        div()
+            .flex()
+            .flex_none()
+            .gap(theme::s_2())
+            .children(NameOption::ALL.map(|option| {
+                let (id, glyph, shortcut) = match option {
+                    NameOption::Regex => ("quick-regex", ".*", "Alt+R"),
+                    NameOption::Case => ("quick-case", "Aa", "Alt+C"),
+                    NameOption::Word => ("quick-word", "ab", "Alt+W"),
+                };
+                let on = *option.flag(&mut options);
+                let label = option.label();
+                div()
+                    .id(id)
+                    .debug_selector(move || id.to_owned())
+                    .a11y(gpui::Role::Switch, label.clone())
+                    .aria_keyshortcuts(shortcut)
+                    .aria_toggled(crate::a11y::toggled(on))
+                    .tooltip_below(format!("{label} ({shortcut})"))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .w(theme::s_24())
+                    .h(theme::s_20())
+                    .rounded(theme::r_4())
+                    .text_size(theme::fs_13())
+                    .cursor_pointer()
+                    .when(option == NameOption::Word, |d| d.underline())
+                    .when(on, |d| d.bg(theme::signal()).text_color(theme::on_signal()))
+                    .when(!on, |d| {
+                        d.text_color(theme::text_muted())
+                            .hover(|s| s.bg(theme::wash_strong()).text_color(theme::text()))
+                    })
+                    .child(glyph)
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        cx.stop_propagation();
+                        this.toggle_name_option(option, cx);
+                        this.keep_filter_focus(window, cx);
+                    }))
+            }))
+            .into_any_element()
+    }
+
+    fn toggle_name_option(&mut self, option: NameOption, cx: &mut Context<Self>) {
+        let flag = option.flag(&mut self.search.options);
+        *flag = !*flag;
+        self.similar.close();
+        self.panel.cursor = PanelItem::Name(option);
+        self.on_query_changed(cx);
+    }
+
+    fn name_options(&self, cursor: Option<PanelItem>, cx: &mut Context<Self>) -> AnyElement {
+        let mut options = self.search.options;
+        div()
+            .flex()
+            .gap(theme::s_6())
+            .children(NameOption::ALL.map(|option| {
+                let on = *option.flag(&mut options);
+                let at = cursor == Some(PanelItem::Name(option));
+                let label = option.label();
+                div()
+                    .id(match option {
+                        NameOption::Regex => "filter-regex",
+                        NameOption::Case => "filter-match-case",
+                        NameOption::Word => "filter-whole-word",
+                    })
+                    .a11y(gpui::Role::Switch, label.clone())
+                    .aria_toggled(crate::a11y::toggled(on))
+                    .when(at, gpui::StatefulInteractiveElement::aria_active_descendant)
+                    .flex_1()
+                    .min_w_0()
+                    .h(theme::h_ctl_md())
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .px(theme::s_6())
+                    .rounded(theme::r_8())
+                    .cursor_pointer()
+                    .text_size(theme::fs_12())
+                    .bg(if on { theme::signal() } else { theme::wash() })
+                    .text_color(if on {
+                        theme::on_signal()
+                    } else {
+                        theme::text()
+                    })
+                    .when(at, |d| d.shadow(theme::focus_ring()))
+                    .tooltip_below(label.clone())
+                    .child(div().min_w_0().truncate().child(label))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.toggle_name_option(option, cx);
+                    }))
+            }))
+            .into_any_element()
     }
 
     /// One segment of the scope row; `at`: the keyboard is on it; `key`: the shortcut that picks
@@ -1104,12 +1263,14 @@ impl Explorer {
         key: Option<String>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let id = match scope {
+            Scope::Here => "scope-here",
+            Scope::Subfolders => "scope-subfolders",
+            Scope::Computer => "scope-computer",
+        };
         div()
-            .id(match scope {
-                Scope::Here => "scope-here",
-                Scope::Subfolders => "scope-subfolders",
-                Scope::Computer => "scope-computer",
-            })
+            .id(id)
+            .debug_selector(move || id.to_owned())
             .a11y_lazy(gpui::Role::RadioButton, || scope.label().to_string())
             .aria_toggled(crate::a11y::toggled(on))
             .when_some(key, gpui::StatefulInteractiveElement::aria_keyshortcuts)
@@ -1270,6 +1431,8 @@ impl Explorer {
                 cx.stop_propagation();
             })
             .child(super::filters::panel_measure(&self.panel.geometry))
+            // Keep the labelled row in place when a filter menu takes keyboard focus.
+            .child(self.name_options(cursor, cx))
             .child(
                 div()
                     .flex()

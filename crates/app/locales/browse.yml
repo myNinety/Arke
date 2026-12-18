@@ -295,6 +295,54 @@ scope.computer:
   fr: "Ce PC"
   ko: "내 PC"
   th: "พีซีเครื่องนี้"
+filter.regex:
+  en: Regex
+  zh-TW: 正規表示式
+  zh-CN: 正则匹配
+  de: Regex
+  es: Exp. regular
+  pt-BR: Exp. regular
+  ja: 正規表現
+  ru: Рег. выражение
+  fr: Expr. régulière
+  ko: 정규식
+  th: นิพจน์ปกติ
+filter.match_case:
+  en: Match case
+  zh-TW: 區分大小寫
+  zh-CN: 区分大小写
+  de: Groß-/Kleinschreibung
+  es: Distinguir mayúsculas
+  pt-BR: Diferenciar maiúsculas
+  ja: 大文字と小文字を区別
+  ru: Учитывать регистр
+  fr: Respecter la casse
+  ko: 대소문자 구분
+  th: ตรงตามตัวพิมพ์
+filter.whole_word:
+  en: Whole word
+  zh-TW: 全字匹配
+  zh-CN: 全词匹配
+  de: Ganzes Wort
+  es: Palabra completa
+  pt-BR: Palavra inteira
+  ja: 単語単位
+  ru: Слово целиком
+  fr: Mot entier
+  ko: 단어 단위
+  th: ทั้งคำ
+filter.invalid_regex:
+  en: Invalid regular expression
+  zh-TW: 正規表示式無效
+  zh-CN: 正则表达式无效
+  de: Ungültiger regulärer Ausdruck
+  es: Expresión regular no válida
+  pt-BR: Expressão regular inválida
+  ja: 正規表現が無効です
+  ru: Неверное регулярное выражение
+  fr: Expression régulière invalide
+  ko: 잘못된 정규식
+  th: นิพจน์ปกติไม่ถูกต้อง
 scope.here_hint:
   en: Filters as you type
   zh-TW: 邊打邊篩選

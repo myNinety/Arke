@@ -15,6 +15,8 @@ use super::{Explorer, similar};
 /// A pane's search: its mode, the walk and what it found. The search ends with
 /// [`Search::end`], which drops all of it at once.
 pub(crate) struct Search {
+    pub(super) options: arke_core::index_query::MatchOptions,
+    pub(super) invalid_pattern: bool,
     /// Walks the folders below the root and reports results.
     pub(super) service: SearchService,
     /// The filter box is in search mode (subfolders or this PC).
@@ -51,6 +53,8 @@ pub(crate) struct Search {
 impl Search {
     pub(super) fn new(service: SearchService) -> Self {
         Self {
+            options: Default::default(),
+            invalid_pattern: false,
             service,
             mode: false,
             waiting: None,
@@ -105,6 +109,7 @@ impl Explorer {
     pub(super) fn update_search(&mut self, cx: &mut Context<Self>) {
         // A new query starts a new selection.
         self.reset_search_pick();
+        self.search.invalid_pattern = false;
         if self.search.global {
             self.run_global(cx);
             return;
@@ -132,6 +137,7 @@ impl Explorer {
         let key = (root.clone(), self.display.show_hidden);
         // Names as typed first; similar ones once asked for (#396, `explorer/similar.rs`).
         let query = self.search_query();
+        self.search.invalid_pattern = query.invalid_pattern();
         // The folder's own items as the pane lists them: the index may not have a file just made
         // there yet (#1216). Only a shared reference, so a key typed costs nothing.
         let listing = self.root_listing(&root);

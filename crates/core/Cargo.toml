@@ -28,6 +28,7 @@ flate2.workspace = true
 sevenz-rust2.workspace = true
 ruzstd.workspace = true
 crc32fast.workspace = true
+regex.workspace = true
 aho-corasick.workspace = true
 memchr.workspace = true
 thiserror.workspace = true

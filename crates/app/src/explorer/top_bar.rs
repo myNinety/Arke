@@ -314,18 +314,21 @@ impl Explorer {
             + text_width(text, theme::fs_14(), gpui::FontWeight::NORMAL, window)
     }
 
-    /// The search box's room outside its text and tokens: padding and border, the magnifier, the
-    /// gaps between the parts, the clear button, the scope chip and room for the caret.
+    /// Fixed width of the three quick switches and the gap before them.
+    pub(super) fn quick_switch_width() -> Pixels {
+        theme::s_24() * 3. + theme::s_2() * 2. + theme::s_6()
+    }
+
+    /// Room outside text and tokens, including the scope arrow and quick switches.
     pub(super) fn search_chrome_width(&self, window: &Window) -> Pixels {
-        let chip = theme::s_6() * 2.
-            + theme::icon_sm()
-            + theme::s_4()
-            + text_width(
-                &self.scope_chip_label(),
-                theme::fs_12(),
-                gpui::FontWeight::NORMAL,
-                window,
-            );
+        let label = text_width(
+            &self.scope_chip_label(),
+            theme::fs_12(),
+            gpui::FontWeight::NORMAL,
+            window,
+        )
+        .min(theme::scaled_px(120.));
+        let chip = theme::s_6() * 2. + theme::icon_sm() * 2. + theme::s_4() * 2. + label;
         theme::s_12()
             + theme::s_4()
             + px(2.)
@@ -334,6 +337,7 @@ impl Explorer {
             + theme::s_20()
             + chip
             + theme::s_8()
+            + Self::quick_switch_width()
     }
 
     /// The search box's width for `state` (`content`: what its text needs) in the title row as
@@ -389,17 +393,7 @@ impl Explorer {
         let locale = rust_i18n::locale();
         let full = self.filter_placeholder(&locale, false);
         let normal = gpui::FontWeight::NORMAL;
-        // Padding and border, the magnifier and the gaps around the text, and the scope chip.
-        let chrome = theme::s_12()
-            + theme::s_4()
-            + px(2.)
-            + theme::icon()
-            + theme::s_6() * 3.
-            + theme::s_6() * 2.
-            + theme::icon_sm()
-            + theme::s_4()
-            + text_width(&self.scope_chip_label(), theme::fs_12(), normal, window)
-            + theme::s_8();
+        let chrome = self.search_chrome_width(window) - theme::s_20();
         let short =
             width > px(0.) && chrome + text_width(&full, theme::fs_14(), normal, window) > width;
         let key = (

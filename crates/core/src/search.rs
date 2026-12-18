@@ -720,6 +720,9 @@ fn walk_tree(
     cancel: &Arc<AtomicBool>,
     progress: &Progress,
 ) {
+    if spec.query.invalid_pattern() {
+        return;
+    }
     // Reading file contents on an SFTP or WebDAV server would download every file.
     if spec.query.content_needle().is_some() && crate::remote::is_remote(&spec.root) {
         return;
@@ -1318,6 +1321,34 @@ mod tests {
         let r = settle(&rx, g);
         assert_eq!(rels(&r), [r"文档\報告.pdf"]);
         assert_eq!(r.matched, 1);
+    }
+
+    #[test]
+    #[cfg_attr(not(windows), ignore = "written with Windows paths")]
+    fn folder_name_options_in_subfolders() {
+        let fs = FakeFs::new();
+        fs.insert_dir(r"C:\v", vec![dir("tools"), file("report1.txt")]);
+        fs.insert_dir(
+            r"C:\v\tools",
+            vec![file("Report2.txt"), file("Report3a.txt")],
+        );
+        let (sink, rx) = collect();
+        let svc = SearchService::new(fs, sink);
+        let query = |case_sensitive| {
+            Query::folder(
+                r"Report\d+",
+                Clock::default(),
+                crate::index_query::MatchOptions {
+                    regex: true,
+                    whole_word: true,
+                    case_sensitive,
+                },
+            )
+        };
+        let g = svc.start_parsed(PathBuf::from(r"C:\v"), false, query(false));
+        assert_eq!(settle(&rx, g).matched, 2);
+        let g = svc.set_parsed(query(true));
+        assert_eq!(rels(&settle(&rx, g)), [r"tools\Report2.txt"]);
     }
 
     /// #396: an exact search lists the names as typed; a similar one lists them first and the
