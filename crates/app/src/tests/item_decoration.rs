@@ -430,6 +430,109 @@ fn both_columns_draw_every_mark(cx: &mut TestAppContext) {
     draws_the_table(cx, room);
 }
 
+#[gpui::test]
+#[ignore = "requires git in PATH"]
+fn git_badges_stay_drawn_across_layout_passes(cx: &mut TestAppContext) {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let git = |args: &[&str]| {
+        assert!(
+            std::process::Command::new("git")
+                .args(args)
+                .current_dir(root)
+                .output()
+                .unwrap()
+                .status
+                .success()
+        );
+    };
+    git(&["init", "-q"]);
+    std::fs::write(root.join(".gitignore"), "ignored\n").unwrap();
+    for name in ["added", "other", "ignored"] {
+        std::fs::write(root.join(name), "x").unwrap();
+    }
+    git(&["add", "added"]);
+    let path = root.to_str().unwrap();
+    let fs = FakeFs::new();
+    fs.insert_dir(
+        path,
+        vec![file("added", 1), file("other", 1), file("ignored", 1)],
+    );
+    let (view, cx) = setup(cx, fs, Arc::default(), path);
+    cx.simulate_resize(size(px(1000.), px(720.)));
+    wait_until(cx, &view, "load", loaded(path));
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while with_mark(frame(cx), "vcs") != ["added", "other"] {
+        assert!(Instant::now() < deadline, "missing Git badges");
+        cx.executor().advance_clock(Duration::from_millis(120));
+    }
+    let batches = view.update(cx, |v, _| v.vcs_batches());
+    for _ in 0..60 {
+        assert_eq!(with_mark(frame(cx), "vcs"), ["added", "other"]);
+    }
+    assert_eq!(view.update(cx, |v, _| v.vcs_batches()), batches);
+    git(&["add", "-f", "ignored"]);
+    cx.executor().advance_clock(Duration::from_secs(16));
+    frame(cx);
+    cx.executor().advance_clock(Duration::from_millis(120));
+    assert_eq!(with_mark(frame(cx), "vcs"), ["added", "ignored", "other"]);
+}
+
+/// Run the real list layout and cache against a disposable local working copy.
+#[gpui::test]
+#[ignore = "requires svn, svnadmin and TortoiseSVN"]
+fn svn_badges_stay_drawn_across_layout_passes(cx: &mut TestAppContext) {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let run = |program: &str, args: &[&str]| {
+        let result = std::process::Command::new(program)
+            .args(args)
+            .current_dir(root)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+    };
+    run("svnadmin", &["create", "repo"]);
+    let url = format!(
+        "file:///{}",
+        root.join("repo")
+            .to_string_lossy()
+            .replace('\\', "/")
+            .trim_start_matches('/')
+    );
+    run("svn", &["checkout", &url, "wc"]);
+    let wc = root.join("wc");
+    let fs = FakeFs::new();
+    let entries = (0..8)
+        .map(|i| {
+            let name = format!("file{i}.txt");
+            std::fs::write(wc.join(&name), b"x").unwrap();
+            file(&name, 1)
+        })
+        .collect();
+    run("svn", &["add", "--force", "wc"]);
+    let path = wc.to_str().unwrap();
+    fs.insert_dir(path, entries);
+    let (view, cx) = setup(cx, fs, Arc::default(), path);
+    cx.simulate_resize(size(px(1000.), px(720.)));
+    wait_until(cx, &view, "load", loaded(path));
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while with_mark(frame(cx), "vcs").len() != 8 {
+        assert!(Instant::now() < deadline, "missing SVN badges");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let batches = view.update(cx, |v, _| v.vcs_batches());
+    assert!(batches > 0);
+    for _ in 0..60 {
+        assert_eq!(with_mark(frame(cx), "vcs").len(), 8);
+    }
+    assert_eq!(view.update(cx, |v, _| v.vcs_batches()), batches);
+}
+
 /// The marks drawn in a fresh frame.
 fn frame(cx: &mut VisualTestContext) -> drawn::Drawn {
     drawn::take();

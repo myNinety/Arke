@@ -81,6 +81,7 @@ mod sort_filter;
 mod sortopts;
 mod status_chip;
 mod status_total;
+mod vcs;
 mod toolbar;
 mod top_bar;
 mod tree;
@@ -1147,6 +1148,7 @@ pub(crate) struct Explorer {
     preview_edge: preview::PaneEdge,
     /// Cloud sync states of the current folder (`explorer/cloud.rs`).
     pub(crate) cloud: cloud::CloudStates,
+    vcs: vcs::WorkingCopy,
     /// The window, pane, preview and column sizes the last render worked out (`view.rs` keeps
     /// them).
     pub(crate) measured: view::Measured,
@@ -1507,6 +1509,7 @@ impl Explorer {
             preview,
             preview_edge: preview::PaneEdge::default(),
             cloud: cloud::CloudStates::default(),
+            vcs: vcs::WorkingCopy::default(),
             measured: view::Measured::new(),
             refresh_flash: refresh_flash::RefreshFlash::default(),
             show_loading: false,
