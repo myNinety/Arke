@@ -171,6 +171,53 @@ const LONG_QUERY: &str = "quarterly budget review summary for the acme corporati
      with every attachment, draft and note from this year, and then some more words";
 
 #[gpui::test]
+fn quick_match_switches_keep_text_and_caret(cx: &mut TestAppContext) {
+    let (_ws, view, cx) = open_deep(cx, 1600.);
+    screen::connect(cx);
+    let input = view.update(cx, |v, _| v.filter_input_for_test());
+    cx.dispatch_action(FocusFilter);
+    cx.simulate_input("report");
+    input.update(cx, |i, cx| i.select_range(3..3, cx));
+    settle(cx);
+    for id in ["quick-regex", "quick-case", "quick-word"] {
+        let at = bounds(cx, id).center();
+        cx.simulate_click(at, Modifiers::none());
+        settle(cx);
+        assert_eq!(input.read_with(cx, |i, _| i.selection()), 3..3);
+        assert!(!super::search::panel_shown(cx));
+    }
+    let check_switches = |cx: &mut VisualTestContext, expected: &str| {
+        let screen = screen::Screen::read(cx);
+        for label in [
+            t!("filter.regex"),
+            t!("filter.match_case"),
+            t!("filter.whole_word"),
+        ] {
+            assert_eq!(screen.named(&label).toggled(), Some(expected), "{label}");
+        }
+    };
+    check_switches(cx, "True");
+    cx.simulate_keystrokes("alt-r alt-c alt-w");
+    check_switches(cx, "False");
+    cx.simulate_resize(size(px(620.), px(650.)));
+    settle(cx);
+    assert!(cx.debug_bounds("quick-word").is_none());
+    let at = bounds(cx, "scope-chip").center();
+    cx.simulate_click(at, Modifiers::none());
+    settle(cx);
+    assert!(super::search::panel_shown(cx));
+    let at = bounds(cx, "scope-subfolders").center();
+    cx.simulate_click(at, Modifiers::none());
+    settle(cx);
+    assert_eq!(
+        view.update(cx, |v, _| v.scope()),
+        crate::explorer::scope::Scope::Subfolders
+    );
+    assert_eq!(input.read_with(cx, |i, _| i.selection()), 3..3);
+    assert_eq!(view.update(cx, |v, _| v.query.clone()), "report");
+}
+
+#[gpui::test]
 fn the_search_box_sits_centered_in_the_title_row(cx: &mut TestAppContext) {
     let (_ws, _view, cx) = open_deep(cx, 1600.);
     let title = bounds(cx, "title-row");

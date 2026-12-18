@@ -120,7 +120,8 @@ impl Explorer {
     /// Whether similar results could add anything to the exact ones for the query typed.
     fn query_has_similar(&self) -> bool {
         // The clock only shifts date ranges, which doesn't change the name text.
-        iq::has_similar(&iq::Query::parse(&self.query, iq::Clock::default()).text)
+        self.search.options == iq::MatchOptions::default()
+            && iq::has_similar(&iq::Query::parse(&self.query, iq::Clock::default()).text)
     }
 
     /// Whether the user opened similar results for the query typed.
@@ -143,7 +144,11 @@ impl Explorer {
     pub(super) fn search_query(&self) -> iq::Query {
         iq::Query {
             names: self.search_names(),
-            ..iq::Query::parse(&self.query, crate::platform::sys::clock())
+            ..iq::Query::folder(
+                &self.query,
+                crate::platform::sys::clock(),
+                self.search.options,
+            )
         }
     }
 

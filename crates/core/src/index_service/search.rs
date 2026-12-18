@@ -103,16 +103,34 @@ impl IndexService {
         show_hidden: bool,
         cancel: &AtomicBool,
     ) -> Option<Vec<IndexHit>> {
+        let query = Query {
+            names,
+            ..Query::parse(input, clock)
+        };
+        self.search_parsed_until(&query, limit, show_hidden, cancel)
+    }
+
+    /// Search a precompiled query shared across the local and network indexes.
+    pub fn search_parsed_until(
+        &self,
+        query: &Query,
+        limit: usize,
+        show_hidden: bool,
+        cancel: &AtomicBool,
+    ) -> Option<Vec<IndexHit>> {
+        if query.invalid_pattern() {
+            return Some(Vec::new());
+        }
         // Before the first build ends: what it has walked so far.
         let index = self.shared.index.read().clone();
         let Some(index) = index.or_else(|| self.shared.progress.partial.lock().clone()) else {
             return Some(Vec::new());
         };
-        let query = Query {
-            names,
-            ..Query::parse(input, clock)
-        };
-        let narrowable = can_narrow(input);
+        // Filtered results cannot seed a later plain search, and extending
+        // a regular expression can widen the matches.
+        let input = query.text.as_str();
+        let names = query.names;
+        let narrowable = !query.has_filters() && query.content.is_none() && can_narrow(input);
         let within = if narrowable {
             let narrows = self.shared.narrow.lock();
             let fuzzy = narrows
@@ -137,12 +155,12 @@ impl IndexService {
         };
         let threads = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
         let result = index.search(&Search {
-            query: &query,
+            query,
             limit,
             show_hidden,
             threads,
             within: within.as_deref().map(Vec::as_slice),
-            collect_matched: can_store(input),
+            collect_matched: narrowable && can_store(input),
             cancel: Some(cancel),
         });
         if result.cancelled {
@@ -166,7 +184,7 @@ impl IndexService {
             self.shared
                 .overlay
                 .lock()
-                .apply(result.hits, &query, limit, show_hidden),
+                .apply(result.hits, query, limit, show_hidden),
         )
     }
 
@@ -186,11 +204,22 @@ impl IndexService {
             names,
             ..Query::parse(input, clock)
         };
+        self.frecent_hits_parsed(&query, show_hidden, snapshot, max)
+    }
+
+    /// Visited items for the same compiled query used by the index scan.
+    pub fn frecent_hits_parsed(
+        &self,
+        query: &Query,
+        show_hidden: bool,
+        snapshot: &FrecencySnapshot,
+        max: usize,
+    ) -> Vec<IndexHit> {
         let shared = &self.shared;
         let rules = shared.rules();
         crate::rank::frecent_hits(
             snapshot,
-            &query,
+            query,
             show_hidden,
             max,
             |path| is_indexable(&shared.opts.roots, path) && !rules.is_inside_excluded(path),

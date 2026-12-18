@@ -67,8 +67,15 @@ impl Explorer {
         let summary = !focused && !collapsed && !self.query.is_empty();
         // The text after the tokens.
         let typed = SharedString::from(self.filter_input.read(cx).text().to_owned());
-        let counted = !self.filter_terms.is_empty()
-            && !self.tokens_fit(width, self.search_chrome_width(window), window, cx);
+        let controls = !collapsed && (focused || active || in_path);
+        let mut chrome = self.search_chrome_width(window);
+        let room = theme::scaled_px(80.) + self.tokens_width(true, window);
+        let compact = width < chrome + room;
+        if compact {
+            chrome -= Self::quick_switch_width();
+        }
+        let icon_only = width < chrome + room;
+        let counted = !self.filter_terms.is_empty() && !self.tokens_fit(width, chrome, window, cx);
         let tokens = if collapsed {
             None
         } else {
@@ -76,7 +83,7 @@ impl Explorer {
         };
         // In the path box the scope chip leads, always shown, and opens the search panel.
         let lead_chip = if in_path {
-            self.render_scope_chip(focused, true, cx)
+            Some(self.render_scope_chip(focused, compact, icon_only, cx))
         } else {
             None
         };
@@ -126,10 +133,11 @@ impl Explorer {
             .border_1()
             .map(|d| {
                 let (fill, line) = crate::components::search_field(focused, active);
-                d.bg(fill).border_color(line)
+                d.bg(fill).border_color(if self.search.invalid_pattern { theme::danger() } else { line })
+                    .when(self.search.invalid_pattern, |d| d.tooltip_below(t!("filter.invalid_regex").into_owned()))
             })
             .children(lead_chip)
-            .when(!in_path, |d| {
+            .when(!in_path && (!controls || !icon_only), |d| {
                 d.child(
                     svg()
                         .path(Icon::Search.path())
@@ -160,12 +168,12 @@ impl Explorer {
                         .when(!summary, |d| d.child(self.filter_input.clone())),
                 )
             })
+            .when(controls && !compact, |d| d.child(self.inline_options(cx)))
+            .when(controls && !in_path, |d| {
+                d.child(self.render_scope_chip(focused, compact, icon_only, cx))
+            })
             .when(!self.query.is_empty() && !collapsed && !in_path, |d| {
                 d.child(Self::filter_clear(cx))
-            })
-            // Scope other than "this folder": show it on the right.
-            .when(!collapsed && !in_path, |d| {
-                d.children(self.render_scope_chip(focused, false, cx))
             })
             // In the path box: the × that clears the search and brings the path back.
             .when(in_path, |d| d.child(Self::path_search_close(cx)));

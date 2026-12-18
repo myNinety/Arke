@@ -47,7 +47,7 @@ pub(crate) const FACETS: [Facet; 3] = [Facet::Type, Facet::Size, Facet::Date];
 
 /// Inputs a filter result depends on: directory, content version, sort, query. Any change means
 /// recompute.
-pub(super) type FilterKey = (Gen, u64, SortSpec, String);
+pub(super) type FilterKey = (Gen, u64, SortSpec, String, iq::MatchOptions);
 
 /// A filter result and the inputs it was made from.
 pub(super) struct Filtered {

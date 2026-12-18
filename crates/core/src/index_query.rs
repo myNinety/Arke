@@ -139,6 +139,29 @@ impl TypeFilter {
     }
 }
 
+/// Explicit file name matching for folder searches.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MatchOptions {
+    /// Interpret the name text as a regular expression.
+    pub regex: bool,
+    /// Respect letter case.
+    pub case_sensitive: bool,
+    /// Require Unicode word boundaries on both sides.
+    pub whole_word: bool,
+}
+
+/// Compiled once per query. Invalid expressions match nothing while being edited.
+#[derive(Clone, Debug)]
+pub struct NamePattern(Option<regex::Regex>);
+
+impl PartialEq for NamePattern {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.as_ref().map(regex::Regex::as_str) == other.0.as_ref().map(regex::Regex::as_str)
+    }
+}
+
+impl Eq for NamePattern {}
+
 /// Parsed global search input: name text plus filters (see the module docs).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Query {
@@ -162,6 +185,8 @@ pub struct Query {
     /// How the name text matches (not part of the typed text; [`Self::parse`] gives
     /// [`NameMatch::Any`]).
     pub names: NameMatch,
+    /// Explicit file name filter applied before fuzzy ranking.
+    pub pattern: Option<NamePattern>,
 }
 
 /// How a search matches the name text (#396). Searches list the names that have the text as
@@ -192,11 +217,54 @@ impl Query {
             }
         }
         q.text = text.join(" ");
+        q.finish()
+    }
+
+    fn finish(mut self) -> Self {
         // Size only makes sense for files (folder sizes are not in the listing).
-        if q.size.is_some() && q.kind.is_none() {
-            q.kind = Some(Kind::File);
+        if self.size.is_some() && self.kind.is_none() {
+            self.kind = Some(Kind::File);
         }
-        q
+        self
+    }
+
+    /// Keep the expression out of both the wildcard and fuzzy parsers. Named
+    /// filters still apply, and whitespace inside an expression is significant.
+    pub fn folder(input: &str, clock: Clock, options: MatchOptions) -> Self {
+        if options == MatchOptions::default() {
+            return Self::parse(input, clock);
+        }
+        let mut q = Self::default();
+        let mut text = String::new();
+        let mut start = 0;
+        for (at, token) in tokens(input) {
+            if token.contains(':') && q.apply_filter(token, clock) {
+                text.push_str(&input[start..at]);
+                start = at + token.len();
+            }
+        }
+        text.push_str(&input[start..]);
+        let text = text.trim();
+        if !text.is_empty() {
+            let mut expr = if options.regex {
+                text.to_owned()
+            } else {
+                regex::escape(text)
+            };
+            if options.whole_word {
+                expr = format!(r"\b(?:{expr})\b");
+            }
+            if !options.case_sensitive {
+                expr.insert_str(0, "(?i)");
+            }
+            q.pattern = Some(NamePattern(regex::Regex::new(&expr).ok()));
+        }
+        q.finish()
+    }
+
+    /// Whether the name pattern failed to compile.
+    pub fn invalid_pattern(&self) -> bool {
+        matches!(self.pattern, Some(NamePattern(None)))
     }
 
     /// Whether any filter (extension, size, date, kind, type, wildcard name) is set. Content
@@ -208,6 +276,7 @@ impl Query {
             || self.kind.is_some()
             || !self.types.is_empty()
             || !self.globs.is_empty()
+            || self.pattern.is_some()
     }
 
     /// Text to search for inside files: `content:` with something after it.
@@ -228,6 +297,7 @@ impl Query {
             && self.kind == other.kind
             && self.types == other.types
             && self.globs == other.globs
+            && self.pattern == other.pattern
             && self.content_needle() == other.content_needle()
     }
 
@@ -238,6 +308,11 @@ impl Query {
             Some(Kind::File) if is_dir => return false,
             Some(Kind::Folder) if !is_dir => return false,
             _ => {}
+        }
+        if let Some(NamePattern(pattern)) = &self.pattern
+            && !pattern.as_ref().is_some_and(|re| re.is_match(name))
+        {
+            return false;
         }
         if !self.globs.iter().all(|g| g.is_match(name)) {
             return false;
@@ -922,6 +997,32 @@ mod tests {
     }
 
     /// #1254: File Explorer wildcards are name filters, not fuzzy text.
+    #[test]
+    fn folder_name_options() {
+        let mut opts = MatchOptions {
+            whole_word: true,
+            ..MatchOptions::default()
+        };
+        let matches = |s, opts, name| Query::folder(s, tw(), opts).accepts(name, false, 1, 0);
+        assert!(matches("cat", opts, "My-Cat.txt"));
+        assert!(!matches("cat", opts, "cats.txt"));
+        assert!(!matches("cat", opts, "my_cat.txt"));
+        assert!(!matches("猫", opts, "小猫.txt"));
+        opts.case_sensitive = true;
+        assert!(!matches("cat", opts, "Cat.txt"));
+        assert!(matches("a.b", opts, "a.b.txt"));
+        assert!(!matches("a.b", opts, "axb.txt"));
+        opts.regex = true;
+        let pattern = r"ext:txt Cat\d+|Dog";
+        assert!(matches(pattern, opts, "Cat12.txt"));
+        assert!(!matches(pattern, opts, "cat12.txt"));
+        assert!(!matches(pattern, opts, "Dogs.txt"));
+        assert!(!matches(pattern, opts, "Dog.pdf"));
+        assert!(Query::folder("[", tw(), opts).invalid_pattern());
+        assert!(!matches("[", opts, "a.txt"));
+        assert!(matches(r"^a.*\.txt$", opts, "abc.txt"));
+    }
+
     #[test]
     fn wildcard_names_are_filters() {
         let q = Query::parse("*.*", tw());

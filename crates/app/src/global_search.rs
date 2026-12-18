@@ -618,7 +618,7 @@ impl GlobalSearch {
     /// matches as typed, and only if the query can have any ([`iq::has_similar`]).
     pub(crate) fn search(
         &self,
-        query: String,
+        query: iq::Query,
         limit: usize,
         similar: bool,
         cx: &App,
@@ -811,7 +811,7 @@ struct Indexes<'a> {
 /// `None` when `cancel` was set. Blocks: call it from a background thread.
 fn query_indexes(
     indexes: &Indexes<'_>,
-    query: &str,
+    query: &iq::Query,
     limit: usize,
     similar: bool,
     cancel: &AtomicBool,
@@ -822,13 +822,16 @@ fn query_indexes(
         history,
     } = indexes;
     let signals = rank_signals(history.clone());
-    let clock = crate::platform::sys::clock();
     // Top hits from each index, merged and ordered by match quality, then by what the user opens
     // and where it is (`arke_core::rank`).
     let pass = |names: NameMatch| -> Option<Vec<IndexHit>> {
-        let mut hits = service.search_until(query, clock, names, limit, false, cancel)?;
+        let parsed = iq::Query {
+            names,
+            ..query.clone()
+        };
+        let mut hits = service.search_parsed_until(&parsed, limit, false, cancel)?;
         for service in *net {
-            hits.extend(service.search_until(query, clock, names, limit, false, cancel)?);
+            hits.extend(service.search_parsed_until(&parsed, limit, false, cancel)?);
         }
         if cancel.load(Ordering::Relaxed) {
             return None;
@@ -836,19 +839,14 @@ fn query_indexes(
         // Visited items the local index matched but didn't rank high enough to return. Not for
         // network locations: reading an item there can hang on a sleeping NAS.
         let extra = history.as_ref().map_or_else(Vec::new, |history| {
-            service.frecent_hits(query, clock, names, false, history, FRECENT_MAX)
+            service.frecent_hits_parsed(&parsed, false, history, FRECENT_MAX)
         });
-        let parsed = iq::Query {
-            names,
-            ..iq::Query::parse(query, clock)
-        };
         Some(arke_core::rank::merge(
             hits, extra, &parsed, &signals, limit,
         ))
     };
     let exact = pass(NameMatch::Exact)?;
-    let wanted =
-        (similar || exact.is_empty()) && iq::has_similar(&iq::Query::parse(query, clock).text);
+    let wanted = (similar || exact.is_empty()) && iq::has_similar(&query.text);
     let similar = if wanted {
         Some(pass(NameMatch::Similar)?)
     } else {
@@ -904,7 +902,8 @@ pub(crate) fn search_published(
         net: &net,
         history: crate::search_history::published_for_search(),
     };
-    query_indexes(&indexes, query, limit, false, cancel)
+    let query = iq::Query::parse(query, crate::platform::sys::clock());
+    query_indexes(&indexes, &query, limit, false, cancel)
         .map(|found| found.exact)
         .ok_or(NotSearchable::Cancelled)
 }

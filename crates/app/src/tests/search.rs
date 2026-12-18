@@ -128,6 +128,7 @@ pub(super) fn panel_name(item: crate::explorer::scope::PanelItem) -> String {
         PanelItem::Scope(scope) => scope.label().into_owned(),
         PanelItem::Filter(facet) => filter_name(facet),
         PanelItem::ClearFilters => t!("filter.clear_all").into_owned(),
+        PanelItem::Name(option) => option.label(),
         PanelItem::Contents => t!("filter.contents_tip").into_owned(),
         PanelItem::IndexService | PanelItem::IndexRebuild => {
             panic!("the index buttons aren't named here")
@@ -858,6 +859,74 @@ fn search_box_scopes_reach_the_whole_computer(cx: &mut TestAppContext) {
         !labels.iter().any(|l| l.contains("quarterly-report-2026")),
         "{labels:?}"
     );
+}
+
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn whole_pc_keeps_and_updates_name_options(cx: &mut TestAppContext) {
+    use crate::global_search::{GlobalSearch, Roots};
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\t", vec![]);
+    fs.insert_dir(
+        r"C:\docs",
+        vec![
+            file("Cat1.txt", 1),
+            file("cat2.txt", 1),
+            file("Cat3s.txt", 1),
+        ],
+    );
+    let shell = Arc::new(FakeShell::default());
+    let (ws, cx) = setup_workspace_with(cx, Arc::clone(&fs), Arc::clone(&shell), r"C:\t");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\t"));
+    cx.update(|_, cx| {
+        GlobalSearch::init(
+            fs,
+            shell,
+            Roots::Fixed(vec![PathBuf::from(r"C:\")]),
+            None,
+            cx,
+        );
+        GlobalSearch::enable(cx);
+    });
+    cx.dispatch_action(FocusFilter);
+    cx.simulate_input(r"Cat\d");
+    // Enable regex before changing scope. Up from the PC scope reaches Whole word.
+    cx.simulate_keystrokes("alt-down up space down end");
+    wait_until_ticking(cx, &view, "indexed regex", |v| final_hits(v).len() == 3);
+    cx.simulate_keystrokes("up space");
+    wait_until_ticking(cx, &view, "indexed whole words", |v| {
+        final_hits(v).len() == 2
+    });
+    cx.simulate_keystrokes("left space");
+    wait_until_ticking(cx, &view, "indexed case-sensitive words", |v| {
+        final_hits(v) == [r"C:\docs\Cat1.txt"]
+    });
+    cx.simulate_keystrokes("left space");
+    wait_until_ticking(cx, &view, "literal with no fuzzy fallback", |v| {
+        v.search
+            .results
+            .as_ref()
+            .is_some_and(|r| !r.searching && r.hits.is_empty())
+    });
+}
+
+#[gpui::test]
+fn folder_match_options_refresh_the_same_query(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(
+        r"C:\k",
+        vec![file("Cat.txt", 1), file("cats.txt", 1), file("cat.txt", 1)],
+    );
+    let (view, cx) = setup(cx, fs, Arc::default(), r"C:\k");
+    wait_until(cx, &view, "load", loaded(r"C:\k"));
+    cx.dispatch_action(FocusFilter);
+    cx.run_until_parked();
+    cx.simulate_input("cat");
+    cx.simulate_keystrokes("alt-down up right space right space");
+    wait_until(cx, &view, "case and word", |v| view_names(v) == ["cat.txt"]);
+    cx.simulate_keystrokes("left space");
+    wait_until(cx, &view, "word only", |v| view_names(v).len() == 2);
 }
 
 /// The search panel works from the keyboard: Tab from the box onto the scopes, arrows between

@@ -399,6 +399,7 @@ dependencies = [
  "parking_lot",
  "percent-encoding",
  "rayon-core",
+ "regex",
  "rust-i18n",
  "ruzstd",
  "serde",

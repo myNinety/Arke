@@ -30,6 +30,40 @@ fn cancelled_searches_return_nothing() {
     assert_eq!(run(true), None);
 }
 
+#[test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn name_options_filter_before_the_limit_and_do_not_restrict_later_queries() {
+    use crate::index_query::{MatchOptions, Query};
+    let fs = FakeFs::new();
+    fs.insert_dir(
+        r"C:\a",
+        ["cat.md", "catalog.txt", "Cat.txt.bak", "Cat.txt"]
+            .map(|name| Entry::new(name, EntryKind::File, 1, None, 0))
+            .to_vec(),
+    );
+    let svc = IndexService::start(fs, opts(None), || {});
+    wait("built", || ready(&svc));
+    let cancel = AtomicBool::new(false);
+    let run = |expr: &str| {
+        let query = Query::folder(
+            expr,
+            Clock::default(),
+            MatchOptions {
+                regex: true,
+                case_sensitive: true,
+                whole_word: true,
+            },
+        );
+        svc.search_parsed_until(&query, 1, false, &cancel)
+            .unwrap_or_default()
+    };
+    assert!(run("[").is_empty());
+    let hits = run(r"^Cat\.txt$");
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].path, PathBuf::from(r"C:\a\Cat.txt"));
+    assert_eq!(svc.search("cat", Clock::default(), 10, false).len(), 4);
+}
+
 /// Narrowing while typing (#396): a similar search never searches within an exact one's
 /// matches (that would miss names with the letters spread out), while an exact search can
 /// search within a similar one's (it keeps every fuzzy match, exact names included).

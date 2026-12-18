@@ -308,6 +308,9 @@ impl Explorer {
 
     pub(super) fn ensure_filtered(&mut self, cx: &mut Context<Self>) {
         if !self.is_filtering() {
+            if !self.search.mode {
+                self.search.invalid_pattern = false;
+            }
             self.filter.clear();
             return;
         }
@@ -317,6 +320,7 @@ impl Explorer {
             model.version,
             model.sorted_by,
             self.query.clone(),
+            self.search.options,
         );
         if self.filter.result.as_ref().is_some_and(|f| f.key == key)
             || self.filter.inflight.as_ref() == Some(&key)
@@ -324,7 +328,12 @@ impl Explorer {
             return;
         }
         let entries = Arc::clone(&model.entries);
-        let query = Query::parse(&self.query, crate::platform::sys::clock());
+        let query = Query::folder(
+            &self.query,
+            crate::platform::sys::clock(),
+            self.search.options,
+        );
+        self.search.invalid_pattern = query.invalid_pattern();
         if query.content_needle().is_some() {
             self.start_content_filter(key, entries, query, cx);
             return;
@@ -349,10 +358,15 @@ impl Explorer {
                 .await;
             let _ = this.update(cx, |this, cx| {
                 this.filter.inflight = None;
-                let current = this
-                    .model
-                    .as_ref()
-                    .map(|m| (m.generation, m.version, m.sorted_by, this.query.clone()));
+                let current = this.model.as_ref().map(|m| {
+                    (
+                        m.generation,
+                        m.version,
+                        m.sorted_by,
+                        this.query.clone(),
+                        this.search.options,
+                    )
+                });
                 if this.is_filtering() && current.as_ref() == Some(&key) {
                     this.filter.result = Some(Filtered {
                         key,
@@ -475,6 +489,7 @@ impl Explorer {
                 .update(cx, |input, cx| input.set_text("", cx));
         }
         self.query.clear();
+        self.search.options = Default::default();
         self.filter_terms.clear();
         // A scope still waiting for the first character goes too, with its "Search in this
         // folder" root.
